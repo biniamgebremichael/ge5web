@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.site-nav a.active {
+  color: #1d4ed8;
+  font-weight: 600;
+}

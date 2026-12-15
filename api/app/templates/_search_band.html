@@ -1,0 +1,142 @@
+<section class="w-full bg-slate-900 text-white py-4 sm:py-5 border-b border-slate-800" aria-label="Dictionary search">
+  <div class="max-w-4xl mx-auto px-4">
+    <form method="GET" action="/" id="search-form" class="flex flex-col sm:flex-row gap-2">
+      <select id="search-dir" name="dir" aria-label="Dictionary direction"
+              onchange="if (window.setDirection) { setDirection(this.value); }"
+              class="bg-white text-slate-900 rounded-md px-3 py-2.5 sm:w-44 text-sm font-medium border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <option value="auto"{% if current_dir == 'auto' or not current_dir %} selected{% endif %}>Auto (EN / DE / TI)</option>
+        <option value="en/ti"{% if current_dir == 'en/ti' %} selected{% endif %}>English → ትግርኛ</option>
+        <option value="de/ti"{% if current_dir == 'de/ti' %} selected{% endif %}>Deutsch → ትግርኛ</option>
+        <option value="ti/en"{% if current_dir == 'ti/en' %} selected{% endif %}>ትግርኛ → English</option>
+        <option value="ti/de"{% if current_dir == 'ti/de' %} selected{% endif %}>ትግርኛ → Deutsch</option>
+      </select>
+      <div class="relative flex-1">
+        <input id="search-q" name="q" type="text" maxlength="80" autocomplete="off"
+               value="{{ query or '' }}"
+               placeholder="Search English, Deutsch, or ትግርኛ..."
+               aria-label="Search word"
+               {% if autofocus_search %}autofocus{% endif %}
+               class="w-full bg-white text-slate-900 placeholder-slate-400 rounded-md px-3 py-2.5 text-base border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <ul id="suggest-list" role="listbox" aria-label="Search suggestions"
+            class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-white text-slate-900 shadow-lg border border-slate-200 rounded-md overflow-hidden divide-y divide-slate-100 max-h-80 overflow-y-auto"></ul>
+      </div>
+      <button type="submit"
+              class="bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-md px-5 py-2.5 text-sm cursor-pointer transition-colors shrink-0">
+        Search
+      </button>
+    </form>
+  </div>
+</section>
+<script>
+  (function () {
+    var headerDir = document.getElementById("header-dir");
+    var searchDir = document.getElementById("search-dir");
+    var input = document.getElementById("search-q");
+    var list = document.getElementById("suggest-list");
+
+    window.setDirection = function (val) {
+      if (headerDir && headerDir.value !== val) headerDir.value = val;
+      if (searchDir && searchDir.value !== val) searchDir.value = val;
+      if (input && input.value.trim().length > 0) fetchSuggestions();
+    };
+
+    if (!input || !list) return;
+    var timer = null;
+    var activeIdx = -1;
+    var items = [];
+
+    function hideList() {
+      list.classList.add("hidden");
+      list.innerHTML = "";
+      activeIdx = -1;
+      items = [];
+    }
+
+    function navigateTo(item) {
+      var target = item.targetWord || item.word;
+      window.location.href = "/" + item.targetDir + "/" + encodeURIComponent(target);
+    }
+
+    function renderItems(data) {
+      items = data || [];
+      activeIdx = -1;
+      list.innerHTML = "";
+      if (!items.length) {
+        hideList();
+        return;
+      }
+      items.forEach(function (item, idx) {
+        var li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.className = "px-3 py-2 cursor-pointer hover:bg-slate-100 flex items-center justify-between gap-2 text-sm";
+        var left = document.createElement("span");
+        left.className = "font-medium text-slate-900";
+        left.textContent = item.word + (item.targetWord ? " → " + item.targetWord : "");
+        var badge = document.createElement("span");
+        badge.className = "text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium shrink-0";
+        badge.textContent = item.badge;
+        li.appendChild(left);
+        li.appendChild(badge);
+        li.addEventListener("mousedown", function (e) {
+          e.preventDefault();
+          navigateTo(item);
+        });
+        list.appendChild(li);
+      });
+      list.classList.remove("hidden");
+    }
+
+    function highlightItem() {
+      var children = list.children;
+      for (var i = 0; i < children.length; i++) {
+        if (i === activeIdx) {
+          children[i].classList.add("bg-blue-50");
+        } else {
+          children[i].classList.remove("bg-blue-50");
+        }
+      }
+    }
+
+    function fetchSuggestions() {
+      var q = input.value.trim();
+      if (!q) {
+        hideList();
+        return;
+      }
+      var dir = searchDir ? searchDir.value : "auto";
+      fetch("/api/suggest?q=" + encodeURIComponent(q) + "&dir=" + encodeURIComponent(dir) + "&limit=12")
+        .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+        .then(function (data) { renderItems(data.items || []); })
+        .catch(function () { hideList(); });
+    }
+
+    input.addEventListener("input", function () {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(fetchSuggestions, 150);
+    });
+
+    input.addEventListener("keydown", function (e) {
+      if (list.classList.contains("hidden") || !items.length) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % items.length;
+        highlightItem();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + items.length) % items.length;
+        highlightItem();
+      } else if (e.key === "Enter" && activeIdx >= 0 && items[activeIdx]) {
+        e.preventDefault();
+        navigateTo(items[activeIdx]);
+      } else if (e.key === "Escape") {
+        hideList();
+      }
+    });
+
+    document.addEventListener("click", function (e) {
+      if (!list.contains(e.target) && e.target !== input) {
+        hideList();
+      }
+    });
+  })();
+</script>

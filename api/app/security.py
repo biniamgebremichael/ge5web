@@ -1,0 +1,371 @@
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import ipaddress
+import json
+import logging
+import socket
+import time
+from collections import OrderedDict, deque
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Callable, Deque, Dict, Optional, Tuple
+
+import httpx
+
+if TYPE_CHECKING:
+    from fastapi import Request
+
+from app.config import Settings
+
+logger = logging.getLogger("geez.security")
+
+# Firebase Hosting strips all incoming cookies except `__session` when rewriting to Cloud Run
+SESSION_COOKIE_NAME = "__session"
+LEGACY_SESSION_COOKIE_NAME = "geez_sid"
+
+_GOOGLE_CRAWLER_UAS = ("googlebot", "mediapartners-google", "adsbot-google", "google-inspectiontool")
+
+_BLOCKED_BOT_UAS = (
+    "ahrefsbot",
+    "ahrefssiteaudit",
+    "amazonbot",
+    "amzn-user",
+    "amzn-searchbot",
+    "semrushbot",
+    "mj12bot",
+    "dotbot",
+    "bytespider",
+    "petalbot",
+    "gptbot",
+    "ccbot",
+    "scrapy",
+    "python-requests",
+    "python-urllib",
+    "curl/",
+    "wget/",
+    "go-http-client",
+)
+
+DnsVerifier = Callable[[str], bool]
+
+
+def extract_client_ip(request: Request) -> str:
+    """Extract real client IP from X-Forwarded-For or socket peer."""
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        first = xff.split(",")[0].strip()
+        if first:
+            return first
+    if request.client and request.client.host:
+        return request.client.host
+    return "0.0.0.0"
+
+
+def ip_bucket_key(ip: str) -> str:
+    """Return /24 prefix for IPv4 or /64 for IPv6 to bind session cookies safely."""
+    try:
+        addr = ipaddress.ip_address(ip)
+        if addr.version == 4:
+            net = ipaddress.ip_network(f"{ip}/24", strict=False)
+            return str(net.network_address)
+        net = ipaddress.ip_network(f"{ip}/64", strict=False)
+        return str(net.network_address)
+    except ValueError:
+        return ip
+
+
+def verify_google_dns_sync(ip: str) -> bool:
+    """Verify reverse+forward DNS confirms IP belongs to Googlebot/Google."""
+    try:
+        hostname, _aliases, _ = socket.gethostbyaddr(ip)
+    except OSError:
+        return False
+
+    host_lower = hostname.rstrip(".").lower()
+    if not (host_lower.endswith(".googlebot.com") or host_lower.endswith(".google.com")):
+        return False
+
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+    except OSError:
+        return False
+
+    resolved_ips = {info[4][0] for info in infos if info and info[4]}
+    return ip in resolved_ips
+
+
+@dataclass
+class AccessDecision:
+    allowed: bool
+    reason: str
+    is_googlebot: bool = False
+    has_valid_session: bool = False
+    status_code: int = 200
+    remaining: int = 0
+
+
+class SecurityManager:
+    """In-memory IP rate limiter, verified Googlebot allowlist, reCAPTCHA v3 sessions, and throttled abuser logging."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        dns_verifier: Optional[DnsVerifier] = None,
+        now_fn: Optional[Callable[[], float]] = None,
+    ) -> None:
+        self._settings = settings
+        self._dns_verifier = dns_verifier or verify_google_dns_sync
+        self._now = now_fn or time.time
+
+        self._google_dns_cache: "OrderedDict[str, Tuple[bool, float]]" = OrderedDict()
+        self._ip_windows: "OrderedDict[str, Deque[float]]" = OrderedDict()
+        self._abusers: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+        self._max_tracked_ips = 5000
+        self._max_abusers = 2000
+
+        self._http_client: Optional[httpx.AsyncClient] = None
+
+    async def startup(self) -> None:
+        self._http_client = httpx.AsyncClient(timeout=5.0)
+
+    async def shutdown(self) -> None:
+        self.flush_abuser_logs()
+        if self._http_client is not None:
+            await self._http_client.aclose()
+            self._http_client = None
+
+    def is_recaptcha_configured(self) -> bool:
+        site_key = self._settings.recaptcha_site_key or ""
+        secret_key = self._settings.recaptcha_secret_key or ""
+        if not site_key or not secret_key:
+            return False
+        if " " in site_key or " " in secret_key:
+            return False
+        if site_key.startswith("YOUR_") or secret_key.startswith("YOUR_"):
+            return False
+        return True
+
+    def sign_session_cookie(self, client_ip: str) -> str:
+        """Create an HMAC-signed session token bound to the client's IP subnet."""
+        exp = int(self._now()) + self._settings.session_ttl_seconds
+        subnet = ip_bucket_key(client_ip)
+        payload = f"{subnet}:{exp}"
+        sig = hmac.new(
+            self._settings.session_secret.encode("utf-8"),
+            payload.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()[:32]
+        return f"{payload}:{sig}"
+
+    def verify_session_cookie(self, token: Optional[str], client_ip: str) -> bool:
+        """Validate HMAC signature, expiry, and IP subnet binding."""
+        if not token:
+            return False
+        parts = token.rsplit(":", 2)
+        if len(parts) != 3:
+            return False
+        subnet, exp_str, sig = parts
+        try:
+            exp = int(exp_str)
+        except ValueError:
+            return False
+        if exp <= int(self._now()):
+            return False
+        if subnet != ip_bucket_key(client_ip):
+            return False
+
+        expected_sig = hmac.new(
+            self._settings.session_secret.encode("utf-8"),
+            f"{subnet}:{exp_str}".encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()[:32]
+        return hmac.compare_digest(sig, expected_sig)
+
+    async def is_verified_googlebot(self, client_ip: str, user_agent: str) -> bool:
+        """Check UA and cached reverse+forward DNS for Googlebot / Mediapartners-Google."""
+        ua_lower = user_agent.lower()
+        if not any(bot in ua_lower for bot in _GOOGLE_CRAWLER_UAS):
+            return False
+
+        now = self._now()
+        cached = self._google_dns_cache.get(client_ip)
+        if cached is not None:
+            is_valid, exp = cached
+            if exp > now:
+                self._google_dns_cache.move_to_end(client_ip)
+                return is_valid
+            del self._google_dns_cache[client_ip]
+
+        loop = asyncio.get_running_loop()
+        is_valid = await loop.run_in_executor(None, self._dns_verifier, client_ip)
+        ttl = 86400.0 if is_valid else 3600.0
+        self._google_dns_cache[client_ip] = (is_valid, now + ttl)
+        while len(self._google_dns_cache) > 2000:
+            self._google_dns_cache.popitem(last=False)
+        return is_valid
+
+    @staticmethod
+    def is_blocked_bot_ua(user_agent: str) -> bool:
+        ua_lower = user_agent.lower()
+        return any(bot in ua_lower for bot in _BLOCKED_BOT_UAS)
+
+    def _record_ip_hit(self, client_ip: str, now: float) -> int:
+        window = self._settings.rate_window_seconds
+        dq = self._ip_windows.get(client_ip)
+        if dq is None:
+            dq = deque()
+            self._ip_windows[client_ip] = dq
+        else:
+            self._ip_windows.move_to_end(client_ip)
+
+        cutoff = now - window
+        while dq and dq[0] <= cutoff:
+            dq.popleft()
+        dq.append(now)
+
+        while len(self._ip_windows) > self._max_tracked_ips:
+            self._ip_windows.popitem(last=False)
+
+        return len(dq)
+
+    def _record_abuser(self, client_ip: str, user_agent: str, reason: str, count: int) -> None:
+        now = self._now()
+        rec = self._abusers.get(client_ip)
+        if rec is None:
+            rec = {
+                "ip": client_ip,
+                "ua": user_agent[:180],
+                "reason": reason,
+                "blockedCount": 1,
+                "windowHits": count,
+                "lastLoggedAt": 0.0,
+                "pendingLog": True,
+            }
+            self._abusers[client_ip] = rec
+        else:
+            self._abusers.move_to_end(client_ip)
+            rec["ua"] = user_agent[:180]
+            rec["reason"] = reason
+            rec["blockedCount"] += 1
+            rec["windowHits"] = max(rec["windowHits"], count)
+            rec["pendingLog"] = True
+
+        while len(self._abusers) > self._max_abusers:
+            self._abusers.popitem(last=False)
+
+        if now - rec["lastLoggedAt"] >= self._settings.abuser_log_interval_seconds:
+            self._emit_abuser_warning(rec, now)
+
+    def _emit_abuser_warning(self, rec: Dict[str, Any], now: float) -> None:
+        payload = {
+            "event": "abuser_detected",
+            "ip": rec["ip"],
+            "userAgent": rec["ua"],
+            "reason": rec["reason"],
+            "blockedCount": rec["blockedCount"],
+            "windowHits": rec["windowHits"],
+        }
+        logger.warning(json.dumps(payload, ensure_ascii=False))
+        rec["lastLoggedAt"] = now
+        rec["pendingLog"] = False
+
+    def flush_abuser_logs(self) -> None:
+        """Emit any unlogged abuser counts on container shutdown."""
+        now = self._now()
+        for rec in self._abusers.values():
+            if rec.get("pendingLog"):
+                self._emit_abuser_warning(rec, now)
+
+    async def check_lookup_access(self, request: Request) -> AccessDecision:
+        """Evaluate bot rules, Googlebot DNS allowlist, session cookie, and IP rate limit."""
+        client_ip = extract_client_ip(request)
+        user_agent = request.headers.get("user-agent", "")
+
+        if self.is_blocked_bot_ua(user_agent):
+            self._record_abuser(client_ip, user_agent, "blocked_bot_ua", 1)
+            return AccessDecision(
+                allowed=False,
+                reason="blocked_bot_ua",
+                status_code=410,
+            )
+
+        if await self.is_verified_googlebot(client_ip, user_agent):
+            return AccessDecision(
+                allowed=True,
+                reason="verified_googlebot",
+                is_googlebot=True,
+                status_code=200,
+            )
+
+        now = self._now()
+        hits = self._record_ip_hit(client_ip, now)
+
+        cookie_token = request.cookies.get(SESSION_COOKIE_NAME) or request.cookies.get(
+            LEGACY_SESSION_COOKIE_NAME
+        )
+        has_session = self.verify_session_cookie(cookie_token, client_ip)
+
+        if has_session:
+            limit = self._settings.verified_limit_per_window
+            if hits > limit:
+                self._record_abuser(client_ip, user_agent, "verified_rate_limit", hits)
+                return AccessDecision(
+                    allowed=False,
+                    reason="verified_rate_limit",
+                    has_valid_session=True,
+                    status_code=429,
+                    remaining=0,
+                )
+            return AccessDecision(
+                allowed=True,
+                reason="valid_session",
+                has_valid_session=True,
+                status_code=200,
+                remaining=max(0, limit - hits),
+            )
+
+        unverified_limit = self._settings.unverified_limit_per_window
+        if hits > unverified_limit:
+            self._record_abuser(client_ip, user_agent, "captcha_required", hits)
+            return AccessDecision(
+                allowed=False,
+                reason="captcha_required",
+                has_valid_session=False,
+                status_code=429,
+                remaining=0,
+            )
+
+        return AccessDecision(
+            allowed=True,
+            reason="first_unverified_allowed",
+            has_valid_session=False,
+            status_code=200,
+            remaining=max(0, unverified_limit - hits),
+        )
+
+    async def verify_recaptcha_v3(self, token: str, client_ip: str) -> Tuple[bool, float]:
+        """Verify a reCAPTCHA v3 token with Google siteverify."""
+        if not self.is_recaptcha_configured():
+            return True, 1.0
+
+        if not token:
+            return False, 0.0
+
+        if self._http_client is None:
+            self._http_client = httpx.AsyncClient(timeout=5.0)
+
+        resp = await self._http_client.post(
+            "https://www.google.com/recaptcha/api/siteverify",
+            data={
+                "secret": self._settings.recaptcha_secret_key,
+                "response": token,
+                "remoteip": client_ip,
+            },
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        success = bool(data.get("success", False))
+        score = float(data.get("score", 0.0))
+        return (success and score >= self._settings.recaptcha_min_score), score

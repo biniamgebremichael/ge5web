@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+  <article class="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 shadow-sm space-y-5">
+    <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">About Tigrinya Dictionary</h1>
+    <p class="text-slate-700 leading-relaxed">
+      Tigrinya Dictionary (GE5Web) is a fast, multi-language WordNet-backed dictionary connecting
+      <strong>English ↔ Tigrinya</strong> and <strong>German (Deutsch) ↔ Tigrinya</strong>. Every lookup groups
+      translations by sense and meaning frequency so learners, translators, and native speakers can quickly
+      distinguish nuances.
+    </p>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold text-slate-900">Lexical Sources &amp; Methodology</h2>
+      <ul class="list-disc pl-5 text-slate-700 space-y-1.5">
+        <li><strong>WordNet 3.1:</strong> Provides English synsets, parts of speech, definitions, synonyms, antonyms, and usage frequency rankings.</li>
+        <li><strong>OdeNet (Open German WordNet):</strong> Supplies German lexical synsets aligned with WordNet meanings and German definitions.</li>
+        <li><strong>Tigrinya Lexicon &amp; Morphology:</strong> Combines curated Tigrinya vocabulary, bilingual example sentences, orthographic variant normalization, and verb/noun inflection redirects so inflected or variant queries resolve cleanly to their root entry.</li>
+      </ul>
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold text-slate-900">Usage Tips</h2>
+      <ul class="list-disc pl-5 text-slate-700 space-y-1.5">
+        <li>Leave the language selector on <strong>Auto</strong> to detect Ge'ez script or Latin script automatically.</li>
+        <li>Select <strong>TI → DE</strong> from the dropdown when searching Tigrinya words for German equivalents.</li>
+        <li>Click any translation, synonym (<strong>+</strong>), or antonym (<strong>−</strong>) chip to jump directly to its entry.</li>
+      </ul>
+    </section>
+  </article>
+</div>
+{% endblock %}

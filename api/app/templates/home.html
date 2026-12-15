@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block search_band %}
+  {% include "_search_band.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+  <section class="bg-white border border-slate-200 rounded-lg p-6 shadow-sm">
+    <h1 class="text-2xl font-bold text-slate-900 mb-2">English, German &amp; Tigrinya Dictionary</h1>
+    <p class="text-slate-600 mb-5">
+      WordNet-organized meanings, direct translations, synonyms, antonyms, and bilingual example sentences across
+      <strong>English ↔ Tigrinya</strong> and <strong>Deutsch ↔ Tigrinya</strong>.
+    </p>
+
+    <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-3">Sample Words</h2>
+    <div class="flex flex-wrap gap-2">
+      <a href="/en/ti/love" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
+        <span>love</span>
+        <span class="text-xs text-slate-500">EN → TI</span>
+      </a>
+      <a href="/de/ti/Liebe" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
+        <span>Liebe</span>
+        <span class="text-xs text-slate-500">DE → TI</span>
+      </a>
+      <a href="/ti/en/%E1%8D%8D%E1%89%95%E1%88%AA" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
+        <span>ፍቕሪ</span>
+        <span class="text-xs text-slate-500">TI → EN</span>
+      </a>
+      <a href="/ti/de/%E1%8D%8D%E1%89%95%E1%88%AA" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
+        <span>ፍቕሪ</span>
+        <span class="text-xs text-slate-500">TI → DE</span>
+      </a>
+      <a href="/en/ti/smart" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
+        <span>smart</span>
+        <span class="text-xs text-slate-500">EN → TI</span>
+      </a>
+      <a href="/en/ti/hand" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
+        <span>hand</span>
+        <span class="text-xs text-slate-500">EN → TI</span>
+      </a>
+    </div>
+  </section>
+</div>
+{% endblock %}

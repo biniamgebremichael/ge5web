@@ -1,0 +1,24 @@
+<header class="site-header bg-white border-b border-slate-200">
+  <div class="header-inner max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+    <a class="brand inline-flex items-center gap-2 text-xl font-bold text-slate-900 no-underline" href="/">
+      <img src="/img/logom.png" alt="" class="h-8 w-auto shrink-0" />
+      <span>Tigrinya Dictionary</span>
+    </a>
+    <nav class="site-nav flex items-center gap-4 flex-wrap text-sm font-medium" aria-label="Primary navigation">
+      <div class="inline-flex items-center gap-1.5">
+        <a href="/" class="text-slate-700 hover:text-blue-600 no-underline{% if active_page == 'home' %} active text-blue-700 font-semibold{% endif %}"{% if active_page == 'home' %} aria-current="page"{% endif %}>Search</a>
+        <select id="header-dir" aria-label="Dictionary direction" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-slate-50 text-slate-700"
+                onchange="if (window.setDirection) { setDirection(this.value); } else { window.location.href = '/?dir=' + encodeURIComponent(this.value); }">
+          <option value="auto"{% if current_dir == 'auto' or not current_dir %} selected{% endif %}>Auto</option>
+          <option value="en/ti"{% if current_dir == 'en/ti' %} selected{% endif %}>EN → TI</option>
+          <option value="de/ti"{% if current_dir == 'de/ti' %} selected{% endif %}>DE → TI</option>
+          <option value="ti/en"{% if current_dir == 'ti/en' %} selected{% endif %}>TI → EN</option>
+          <option value="ti/de"{% if current_dir == 'ti/de' %} selected{% endif %}>TI → DE</option>
+        </select>
+      </div>
+      <a href="/about" class="text-slate-700 hover:text-blue-600 no-underline{% if active_page == 'about' %} active text-blue-700 font-semibold{% endif %}"{% if active_page == 'about' %} aria-current="page"{% endif %}>About</a>
+      <a href="/privacy" class="text-slate-700 hover:text-blue-600 no-underline{% if active_page == 'privacy' %} active text-blue-700 font-semibold{% endif %}"{% if active_page == 'privacy' %} aria-current="page"{% endif %}>Privacy</a>
+      <a href="/contact" class="text-slate-700 hover:text-blue-600 no-underline{% if active_page == 'contact' %} active text-blue-700 font-semibold{% endif %}"{% if active_page == 'contact' %} aria-current="page"{% endif %}>Contact</a>
+    </nav>
+  </div>
+</header>

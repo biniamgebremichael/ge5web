@@ -1,0 +1,33 @@
+{
+  "hosting": {
+    "site": "geezexperience",
+    "public": "public",
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "/{about,privacy,ads.txt,robots.txt,styles.css}",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": {
+          "serviceId": "geez-customer-api",
+          "region": "us-central1"
+        }
+      }
+    ]
+  }
+}

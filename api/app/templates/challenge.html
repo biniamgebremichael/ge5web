@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+  <section class="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 shadow-sm space-y-4">
+    <h1 class="text-2xl font-bold text-slate-900">Verification Required</h1>
+    {% if reason == "verified_rate_limit" %}
+    <p class="text-slate-700">Too many dictionary requests in a short period. Please wait a few minutes and try again.</p>
+    {% else %}
+    <p class="text-slate-700">Please complete quick security verification to continue browsing the dictionary.</p>
+    {% endif %}
+
+    <div id="challenge-status" class="text-sm text-slate-600">
+      {% if recaptcha_site_key %}
+      Verifying browser session...
+      {% else %}
+      Rate limit exceeded. Please wait before retrying.
+      {% endif %}
+    </div>
+    <div>
+      <a href="/" class="text-sm text-blue-600 hover:underline">Return to Search</a>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+  {% if recaptcha_site_key %}
+  <script src="https://www.google.com/recaptcha/api.js?render={{ recaptcha_site_key }}"></script>
+  <script>
+    (function () {
+      var statusEl = document.getElementById("challenge-status");
+      if (typeof grecaptcha === "undefined") return;
+      grecaptcha.ready(function () {
+        grecaptcha.execute({{ recaptcha_site_key | tojson }}, { action: "challenge" }).then(function (token) {
+          return fetch("/api/v1/session/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: token })
+          });
+        }).then(function (resp) {
+          if (resp && resp.ok) {
+            window.location.replace({{ return_url | tojson }});
+          } else if (statusEl) {
+            statusEl.textContent = "Verification could not be completed automatically. Please try again shortly.";
+          }
+        }).catch(function () {
+          if (statusEl) statusEl.textContent = "Verification error. Please refresh the page.";
+        });
+      });
+    })();
+  </script>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,111 @@
+name: Test and Deploy GE5Web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  GCP_PROJECT_ID: lomitec
+  GCP_REGION: us-central1
+  AR_REPOSITORY: geezexperience-customer-api
+  CLOUD_RUN_SERVICE: geez-customer-api
+  GCS_DB_URI: gs://geezexperience/web_db/dictionary.db
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build Tailwind CSS and static frontend
+        run: |
+          npx --yes tailwindcss@3 -i api/app/static/input.css -o api/app/static/styles.css --minify
+          pip install jinja2
+          python scripts/build_static_frontend.py
+
+      - name: Install API dependencies and run pytest
+        run: |
+          pip install -r api/requirements.txt pytest
+          pytest -v api/tests/test_api.py
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build Tailwind CSS and static frontend
+        run: |
+          npx --yes tailwindcss@3 -i api/app/static/input.css -o api/app/static/styles.css --minify
+          pip install jinja2
+          python scripts/build_static_frontend.py
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK & Docker auth
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Artifact Registry Docker auth
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Build and push slim API image
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.CLOUD_RUN_SERVICE }}:${{ github.sha }}"
+          LATEST="${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.CLOUD_RUN_SERVICE }}:latest"
+          docker build -t "$IMAGE" -t "$LATEST" api
+          docker push "$IMAGE"
+          docker push "$LATEST"
+
+      - name: Deploy API to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.CLOUD_RUN_SERVICE }}
+          region: ${{ env.GCP_REGION }}
+          image: ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.CLOUD_RUN_SERVICE }}:${{ github.sha }}
+          flags: >-
+            --allow-unauthenticated
+            --memory=1Gi
+            --cpu-boost
+            --update-env-vars=USE_SQLITE=true,SQLITE_DB_PATH=/tmp/dictionary.db,GCS_DB_URI=${{ env.GCS_DB_URI }}
+
+      - name: Deploy UI to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: ${{ env.GCP_PROJECT_ID }}
+          entryPoint: ui

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About — Tigrinya Dictionary</title>
+  <meta name="description" content="About the English, German (Deutsch), and Tigrinya WordNet-backed dictionary." />
+  
+  <link rel="canonical" href="/about" />
+  
+  <link rel="icon" href="/img/favicon.ico" type="image/x-icon" />
+  <link rel="shortcut icon" href="/img/favicon.ico" type="image/x-icon" />
+  <link rel="stylesheet" href="/styles.css" />
+  
+  
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased" style="font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Ethiopic', sans-serif;">
+  <header class="site-header bg-white border-b border-slate-200">
+  <div class="header-inner max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+    <a class="brand inline-flex items-center gap-2 text-xl font-bold text-slate-900 no-underline" href="/">
+      <img src="/img/logom.png" alt="" class="h-8 w-auto shrink-0" />
+      <span>Tigrinya Dictionary</span>
+    </a>
+    <nav class="site-nav flex items-center gap-4 flex-wrap text-sm font-medium" aria-label="Primary navigation">
+      <div class="inline-flex items-center gap-1.5">
+        <a href="/" class="text-slate-700 hover:text-blue-600 no-underline">Search</a>
+        <select id="header-dir" aria-label="Dictionary direction" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-slate-50 text-slate-700"
+                onchange="if (window.setDirection) { setDirection(this.value); } else { window.location.href = '/?dir=' + encodeURIComponent(this.value); }">
+          <option value="auto" selected>Auto</option>
+          <option value="en/ti">EN → TI</option>
+          <option value="de/ti">DE → TI</option>
+          <option value="ti/en">TI → EN</option>
+          <option value="ti/de">TI → DE</option>
+        </select>
+      </div>
+      <a href="/about" class="text-slate-700 hover:text-blue-600 no-underline active text-blue-700 font-semibold" aria-current="page">About</a>
+      <a href="/privacy" class="text-slate-700 hover:text-blue-600 no-underline">Privacy</a>
+      <a href="/contact" class="text-slate-700 hover:text-blue-600 no-underline">Contact</a>
+    </nav>
+  </div>
+</header>
+  
+  <main class="flex-1 w-full">
+    
+<div class="max-w-4xl mx-auto px-4 py-8">
+  <article class="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 shadow-sm space-y-5">
+    <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">About Tigrinya Dictionary</h1>
+    <p class="text-slate-700 leading-relaxed">
+      Tigrinya Dictionary (GE5Web) is a fast, multi-language WordNet-backed dictionary connecting
+      <strong>English ↔ Tigrinya</strong> and <strong>German (Deutsch) ↔ Tigrinya</strong>. Every lookup groups
+      translations by sense and meaning frequency so learners, translators, and native speakers can quickly
+      distinguish nuances.
+    </p>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold text-slate-900">Lexical Sources &amp; Methodology</h2>
+      <ul class="list-disc pl-5 text-slate-700 space-y-1.5">
+        <li><strong>WordNet 3.1:</strong> Provides English synsets, parts of speech, definitions, synonyms, antonyms, and usage frequency rankings.</li>
+        <li><strong>OdeNet (Open German WordNet):</strong> Supplies German lexical synsets aligned with WordNet meanings and German definitions.</li>
+        <li><strong>Tigrinya Lexicon &amp; Morphology:</strong> Combines curated Tigrinya vocabulary, bilingual example sentences, orthographic variant normalization, and verb/noun inflection redirects so inflected or variant queries resolve cleanly to their root entry.</li>
+      </ul>
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold text-slate-900">Usage Tips</h2>
+      <ul class="list-disc pl-5 text-slate-700 space-y-1.5">
+        <li>Leave the language selector on <strong>Auto</strong> to detect Ge'ez script or Latin script automatically.</li>
+        <li>Select <strong>TI → DE</strong> from the dropdown when searching Tigrinya words for German equivalents.</li>
+        <li>Click any translation, synonym (<strong>+</strong>), or antonym (<strong>−</strong>) chip to jump directly to its entry.</li>
+      </ul>
+    </section>
+  </article>
+</div>
+
+  </main>
+  <footer class="site-footer border-t border-slate-200 bg-white mt-12">
+  <div class="max-w-4xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-600">
+    <div>&copy; 2026 Tigrinya Dictionary (GE5Web). WordNet 3.1, OdeNet &amp; Tigrinya Lexicon.</div>
+    <div class="flex items-center gap-4">
+      <a href="/" class="text-slate-600 hover:text-blue-600 no-underline">Search</a>
+      <a href="/about" class="text-slate-600 hover:text-blue-600 no-underline">About</a>
+      <a href="/privacy" class="text-slate-600 hover:text-blue-600 no-underline">Privacy</a>
+      <a href="/contact" class="text-slate-600 hover:text-blue-600 no-underline">Contact</a>
+    </div>
+  </div>
+</footer>
+  
+</body>
+</html>

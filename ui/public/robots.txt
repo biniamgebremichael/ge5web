@@ -1,0 +1,26 @@
+User-agent: Mediapartners-Google
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Disallow:
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: Amzn-User
+Disallow: /
+
+User-agent: Amzn-SearchBot
+Disallow: /
+
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: AhrefsSiteAudit
+Disallow: /
+
+User-agent: *
+Disallow: /

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+  <article class="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 shadow-sm space-y-5">
+    <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Privacy Policy</h1>
+    <p class="text-slate-700 leading-relaxed">
+      Tigrinya Dictionary respects your privacy. This page explains what limited technical data is processed when
+      you search the dictionary and how third-party services such as Google AdSense and Google reCAPTCHA v3 operate.
+    </p>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold text-slate-900">Session &amp; Rate-Limiting Cookie (<code>__session</code>)</h2>
+      <p class="text-slate-700 leading-relaxed">
+        To protect the dictionary service against automated scraping while keeping lookups fast for human visitors,
+        we issue an HTTP-only signed session cookie named <code>__session</code> after background verification.
+        This cookie is bound to a coarse IP subnet prefix and expiry timestamp and does not contain personal profiles
+        or cross-site tracking identifiers.
+      </p>
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold text-slate-900">Google reCAPTCHA v3</h2>
+      <p class="text-slate-700 leading-relaxed">
+        Dictionary lookup pages may use Google reCAPTCHA v3 in the background to distinguish genuine users from
+        abusive bots. Use of reCAPTCHA is subject to the Google Privacy Policy and Terms of Service.
+      </p>
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold text-slate-900">Google AdSense &amp; Advertising Cookies</h2>
+      <p class="text-slate-700 leading-relaxed">
+        We partner with Google AdSense on search and dictionary entry pages to keep the dictionary free. Google and
+        its partners may use cookies to serve ads based on your prior visits to this or other websites. You can
+        manage personalized advertising preferences through Google Ads Settings. Informational pages such as About
+        and Privacy do not display ad units.
+      </p>
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold text-slate-900">Contact</h2>
+      <p class="text-slate-700 leading-relaxed">
+        If you have questions about this privacy policy, please reach out via our
+        <a href="/contact" class="text-blue-600 hover:underline">Contact page</a>.
+      </p>
+    </section>
+  </article>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+  <section class="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 shadow-sm">
+    <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">Contact Us</h1>
+    <p class="text-slate-600 mb-6">Send feedback, dictionary corrections, or questions about Tigrinya Dictionary.</p>
+
+    {% if submitted %}
+    <div class="rounded-md bg-emerald-50 border border-emerald-200 p-4 text-emerald-900 text-sm">
+      Thank you for your message. We have received your feedback.
+    </div>
+    {% else %}
+    <form method="POST" action="/contact" class="space-y-4 max-w-xl">
+      <div>
+        <label for="contact-name" class="block text-sm font-medium text-slate-700 mb-1">Name</label>
+        <input id="contact-name" name="name" type="text" required maxlength="100"
+               class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <div>
+        <label for="contact-email" class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+        <input id="contact-email" name="email" type="email" required maxlength="150"
+               class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <div>
+        <label for="contact-message" class="block text-sm font-medium text-slate-700 mb-1">Message</label>
+        <textarea id="contact-message" name="message" rows="5" required maxlength="2000"
+                  class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      </div>
+      <button type="submit"
+              class="bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-md px-5 py-2.5 text-sm cursor-pointer transition-colors">
+        Send Message
+      </button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

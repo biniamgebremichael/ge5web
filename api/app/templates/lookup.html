@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block search_band %}
+  {% include "_search_band.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 mt-6 mb-10">
+  {% if result.redirectedFrom %}
+  <div class="mb-4 rounded-md bg-blue-50 border border-blue-200 px-4 py-2.5 text-sm text-blue-900">
+    Showing canonical entry <strong>{{ result.redirectedFrom.targetWord }}</strong> for
+    <em>{{ result.redirectedFrom.fromQuery }}</em>
+    <span class="text-xs text-blue-700 ml-1">({{ result.redirectedFrom.kind }})</span>.
+  </div>
+  {% endif %}
+
+  {% if result.alsoIn %}
+  <div class="mb-4 flex flex-wrap items-center gap-2 text-sm">
+    {% for link in result.alsoIn %}
+    <a href="{{ link.href }}" class="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-3 py-1.5 text-amber-900 hover:bg-amber-100 no-underline font-medium">
+      {{ link.label }}: <span class="underline">{{ result.canonicalWord }}</span> →
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if not result.found %}
+  <div class="bg-white border border-slate-200 rounded-lg p-6">
+    <h1 class="text-2xl font-bold text-slate-900 mb-2">Word not found: "{{ result.query }}"</h1>
+    <p class="text-slate-600 mb-4">
+      No dictionary entry matched <strong>{{ result.query }}</strong> in {{ result.pairLabel }}.
+    </p>
+    {% if result.suggestions %}
+    <div>
+      <h2 class="text-sm font-semibold text-slate-700 mb-2">Did you mean:</h2>
+      <div class="flex flex-wrap gap-2">
+        {% for s in result.suggestions %}
+        <a href="/{{ s.targetDir }}/{{ (s.targetWord or s.word) | urlencode }}"
+           class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3 py-1 text-sm text-slate-800 no-underline">
+          <span>{{ s.word }}</span>
+          <span class="text-xs text-slate-500">{{ s.badge }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="flex items-center justify-between gap-4 pb-3 border-b border-slate-200">
+    <div class="flex items-center gap-3 flex-wrap">
+      <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">{{ result.canonicalWord }}</h1>
+      {% if result.transliteration %}
+      <span class="text-sm text-slate-500 font-normal">[{{ result.transliteration }}]</span>
+      {% endif %}
+      {% if result.audioUrl %}
+      <button type="button"
+              aria-label="Play pronunciation for {{ result.canonicalWord }}"
+              data-audio="{{ result.audioUrl }}"
+              onclick="if (window._playWordAudio) { window._playWordAudio(this.getAttribute('data-audio')); }"
+              class="inline-flex items-center gap-1 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1 text-xs font-medium cursor-pointer transition-colors">
+        <span aria-hidden="true">▶</span> Listen
+      </button>
+      {% endif %}
+    </div>
+    <span class="hidden sm:inline-flex items-center rounded-full bg-slate-200 text-slate-700 px-3 py-1 text-xs font-semibold shrink-0">
+      {{ result.pairLabel }}
+    </span>
+  </div>
+
+  <div class="mt-4 space-y-4">
+    {% for sense in result.senses %}
+    <article id="sense-{{ sense.index }}"
+             class="sense-card scroll-mt-4 rounded-lg p-4 sm:p-5 {% if sense.index is odd %}bg-slate-100 border border-slate-200{% else %}bg-slate-50 border border-slate-200/80{% endif %}">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex-1 min-w-0">
+          {% if sense.primaryDef %}
+          <h3 class="text-base font-semibold text-slate-900 leading-snug">{{ sense.primaryDef }}</h3>
+          {% endif %}
+          {% if sense.secondaryDef %}
+          <p class="text-sm text-slate-700 mt-1 leading-snug">{{ sense.secondaryDef }}</p>
+          {% endif %}
+          {% if sense.bridgeDef %}
+          <p class="text-xs text-slate-500 mt-1 italic">{{ sense.bridgeDef }}</p>
+          {% endif %}
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="px-2.5 py-0.5 text-xs font-semibold uppercase rounded-full bg-slate-200 text-slate-700">{{ sense.pos }}</span>
+          <a href="#sense-{{ sense.index }}" class="text-xs text-slate-400 hover:text-slate-600 no-underline">#{{ sense.index }}</a>
+        </div>
+      </div>
+
+      {% if sense.translations %}
+      <div class="mt-3 flex flex-wrap gap-2">
+        {% for tr in sense.translations %}
+        <a href="{{ tr.href }}"
+           class="inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:border-blue-500 rounded-full px-3 py-1 text-sm font-medium text-slate-900 no-underline transition-colors">
+          <span>{{ tr.word }}</span>
+          {% if tr.transliteration %}
+          <span class="text-xs text-slate-400 font-normal">{{ tr.transliteration }}</span>
+          {% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if sense.srcSynonyms %}
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <span class="text-xs font-medium text-slate-500 mr-0.5">Synonyms:</span>
+        {% for syn in sense.srcSynonyms %}
+        <a href="{{ syn.href }}"
+           class="inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:border-blue-500 rounded-full px-3 py-1 text-sm font-medium text-slate-900 no-underline transition-colors">
+          <span>{{ syn.word }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if sense.destSynonyms %}
+      <div class="mt-3 flex items-start gap-2 text-sm">
+        <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-emerald-100 text-emerald-700 font-bold text-xs shrink-0 mt-0.5" title="Synonyms" aria-label="Synonyms">+</span>
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          {% for syn in sense.destSynonyms %}
+          <a href="{{ syn.href }}" class="text-slate-700 hover:text-blue-600 no-underline">
+            <span>{{ syn.word }}</span>
+            <span class="text-[11px] text-slate-400 uppercase">{{ syn.langBadge }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if sense.enSynonyms %}
+      <div class="mt-2 flex items-start gap-2 text-sm">
+        <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-emerald-100 text-emerald-700 font-bold text-xs shrink-0 mt-0.5" title="English synonyms" aria-label="English synonyms">+</span>
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          {% for syn in sense.enSynonyms %}
+          <a href="{{ syn.href }}" class="text-slate-700 hover:text-blue-600 no-underline">
+            <span>{{ syn.word }}</span>
+            <span class="text-[11px] text-slate-400 uppercase">EN</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if sense.examples %}
+      <div class="mt-3 border-l-2 border-slate-300 pl-3 space-y-1.5 text-sm">
+        {% for ex in sense.examples %}
+        <div class="leading-snug">
+          <span class="text-slate-800">{{ ex.sentence }}</span>
+          {% if ex.tiSentence %}
+          <span class="text-slate-400 mx-1">/</span>
+          <span class="text-slate-700">{{ ex.tiSentence }}</span>
+          {% endif %}
+          {% if ex.flag %}
+          <span class="ml-1.5 inline-block rounded px-1.5 py-0.2 text-[11px] font-medium bg-amber-100 text-amber-800">{{ ex.flag }}</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if sense.antonyms %}
+      <div class="mt-3 flex items-start gap-2 text-sm">
+        <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-rose-100 text-rose-700 font-bold text-xs shrink-0 mt-0.5" title="Antonyms" aria-label="Antonyms">−</span>
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          {% for ant in sense.antonyms %}
+          <a href="{{ ant.href }}" class="text-slate-700 hover:text-blue-600 no-underline">
+            <span>{{ ant.word }}</span>
+            <span class="text-[11px] text-slate-400 uppercase">{{ ant.langBadge }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </article>
+    {% if include_ads and adsense_client_id and adsense_slot_id and not loop.last and (sense.index == 2 or (result.senses|length == 2 and sense.index == 1)) %}
+    <div class="my-2 text-center max-h-[110px] overflow-hidden">
+      <ins class="adsbygoogle"
+           style="display:block; max-height:100px"
+           data-ad-client="{{ adsense_client_id }}"
+           data-ad-slot="{{ adsense_slot_id }}"
+           data-ad-format="horizontal"
+           data-full-width-responsive="true"></ins>
+      <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+
+  {% if result.totalSenses > result.shownSenses %}
+  <div class="mt-6 text-center">
+    <a href="/{{ result.lang1 }}/{{ result.lang2 }}/{{ canonical_encoded }}?limit={{ result.shownSenses + 6 }}#sense-{{ result.shownSenses }}"
+       class="inline-flex items-center justify-center rounded-md bg-white border border-slate-300 hover:border-blue-500 hover:bg-blue-50 px-5 py-2.5 text-sm font-medium text-slate-800 no-underline shadow-sm transition-colors">
+      Show 6 more ({{ result.shownSenses }} of {{ result.totalSenses }} shown)
+    </a>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script>
+    (function () {
+      var activeAudio = null;
+      window._playWordAudio = function (url) {
+        if (!url) return;
+        if (activeAudio) {
+          activeAudio.pause();
+          activeAudio = null;
+        }
+        activeAudio = new Audio(url);
+        activeAudio.play().catch(function () {});
+      };
+    })();
+  </script>
+  {% if recaptcha_site_key and auto_verify_captcha %}
+  <script src="https://www.google.com/recaptcha/api.js?render={{ recaptcha_site_key }}"></script>
+  <script>
+    (function () {
+      if (typeof grecaptcha === "undefined") return;
+      grecaptcha.ready(function () {
+        grecaptcha.execute({{ recaptcha_site_key | tojson }}, { action: "lookup" }).then(function (token) {
+          fetch("/api/v1/session/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: token })
+          }).catch(function () {});
+        });
+      });
+    })();
+  </script>
+  {% endif %}
+{% endblock %}
