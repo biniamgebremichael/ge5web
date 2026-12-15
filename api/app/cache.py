@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import quote
 
@@ -23,6 +24,105 @@ PAIR_METADATA: Dict[str, Dict[str, str]] = {
     "ti/en": {"lang1": "ti", "lang2": "en", "label": "ትግርኛ → English"},
     "ti/de": {"lang1": "ti", "lang2": "de", "label": "ትግርኛ → Deutsch"},
 }
+
+_GEEZ_WORD_RE = re.compile(r"[\u1200-\u135a]+")
+
+
+def _geez_consonants(text: str) -> str:
+    """Map Ge'ez syllables to their base-order consonant characters for root/stem matching."""
+    out: List[str] = []
+    for ch in text:
+        cp = ord(ch)
+        if 0x1200 <= cp <= 0x1357:
+            base = (cp - 0x1200) // 8
+            out.append(chr(0x1200 + base * 8))
+    return "".join(out)
+
+
+def _ti_token_matches(tok: str, candidates: List[str]) -> bool:
+    tc = _geez_consonants(tok)
+    if not tc:
+        return False
+    for cand in candidates:
+        if tok == cand:
+            return True
+        for sub in cand.split():
+            if len(sub) < 2:
+                continue
+            if tok == sub:
+                return True
+            cc = _geez_consonants(sub)
+            if not cc:
+                continue
+            if len(cc) >= 3 and cc in tc:
+                return True
+            if len(cc) >= 4 and cc[0] in ("\u12a0", "\u12a8") and cc[1:] in tc:
+                return True
+            if len(cc) == 3 and cc[-1] in ("\u12c8", "\u12e8"):
+                stem2 = cc[:2]
+                if tc.endswith(stem2) or (stem2 in tc and len(tc) <= len(stem2) + 2):
+                    return True
+    return False
+
+
+def _latin_candidate_pattern(cand: str) -> Optional[str]:
+    clean = cand.strip()
+    if len(clean) < 2:
+        return None
+    parts = clean.split()
+    if not parts:
+        return None
+    first = parts[0]
+    if len(first) >= 4:
+        stem = first[:-1] if first.lower().endswith("e") else first
+        first_pat = rf"(?:{re.escape(first)}[a-zäöüß]*|{re.escape(stem)}(?:s|es|ed|d|ing|er|ers|en|e|te|ten))"
+    else:
+        first_pat = re.escape(first)
+    if len(parts) == 1:
+        return rf"\b{first_pat}\b"
+    rest_pat = r"\s+".join(re.escape(p) for p in parts[1:])
+    return rf"\b{first_pat}\s+{rest_pat}\b"
+
+
+def highlight_segments(
+    sentence: Optional[str],
+    candidates: List[str],
+    *,
+    is_geez: bool,
+) -> List[Dict[str, Any]]:
+    """Split `sentence` into `{text, hl}` segments highlighting matching words in green."""
+    if not sentence:
+        return []
+    clean_cands = [c.strip() for c in candidates if c and c.strip()]
+    if not clean_cands:
+        return [{"text": sentence, "hl": False}]
+
+    spans: List[Tuple[int, int]] = []
+    if is_geez:
+        for m in _GEEZ_WORD_RE.finditer(sentence):
+            if _ti_token_matches(m.group(0), clean_cands):
+                spans.append((m.start(), m.end()))
+    else:
+        ordered = sorted(set(clean_cands), key=len, reverse=True)
+        patterns = [p for p in (_latin_candidate_pattern(c) for c in ordered) if p]
+        if patterns:
+            combined_re = re.compile("|".join(patterns), flags=re.IGNORECASE)
+            for m in combined_re.finditer(sentence):
+                spans.append((m.start(), m.end()))
+
+    if not spans:
+        return [{"text": sentence, "hl": False}]
+
+    parts: List[Dict[str, Any]] = []
+    pos = 0
+    for start, end in spans:
+        if start > pos:
+            parts.append({"text": sentence[pos:start], "hl": False})
+        parts.append({"text": sentence[start:end], "hl": True})
+        pos = end
+    if pos < len(sentence):
+        parts.append({"text": sentence[pos:], "hl": False})
+    return parts
 
 
 class DictionaryCache:
@@ -246,22 +346,48 @@ class DictionaryCache:
                 secondary_def = sc.get("def_de")
             bridge_def = None
 
-            translations_out = [
-                {
-                    "word": t["t"],
-                    "lang": t["l"],
-                    "rank": t.get("r"),
-                    "href": f"/{lang2}/{lang1}/{quote(t['t'], safe='')}",
-                    "transliteration": read_in_sara(t["t"]) if lang2 == "ti" else None,
-                }
-                for t in trs
-            ]
+            # Build unified destination list: ranked direct translations first,
+            # followed by remaining destination synset words (deduplicated, capped at 8).
+            syn_map = sc.get("syn", {})
+            translations_out: List[Dict[str, Any]] = []
+            seen_dest: Set[str] = {canonical_lower}
+            for t in trs:
+                w = t["t"]
+                wl = w.lower()
+                if wl in seen_dest:
+                    continue
+                seen_dest.add(wl)
+                translations_out.append(
+                    {
+                        "word": w,
+                        "lang": t["l"],
+                        "rank": t.get("r"),
+                        "href": f"/{lang2}/{lang1}/{quote(w, safe='')}",
+                        "transliteration": read_in_sara(w) if lang2 == "ti" else None,
+                    }
+                )
+                if len(translations_out) >= 8:
+                    break
+
+            for w in syn_map.get(lang2, []):
+                if len(translations_out) >= 8:
+                    break
+                wl = w.lower()
+                if wl in seen_dest:
+                    continue
+                seen_dest.add(wl)
+                translations_out.append(
+                    {
+                        "word": w,
+                        "lang": lang2,
+                        "rank": None,
+                        "href": f"/{lang2}/{lang1}/{quote(w, safe='')}",
+                        "transliteration": read_in_sara(w) if lang2 == "ti" else None,
+                    }
+                )
+
             exclude_words: Set[str] = {canonical_lower}
             exclude_words.update(t["word"].lower() for t in translations_out)
-
-            # Separate source synonyms (max 8), destination synonyms (max 5),
-            # and for de/ti & ti/de, English synonyms (max 5) on a second + line
-            syn_map = sc.get("syn", {})
 
             def _build_syn_list(target_lang: str, other_lang: str, cap: int) -> List[Dict[str, str]]:
                 items: List[Dict[str, str]] = []
@@ -272,7 +398,6 @@ class DictionaryCache:
                         {
                             "word": w,
                             "lang": target_lang,
-                            "langBadge": target_lang.upper(),
                             "href": f"/{target_lang}/{other_lang}/{quote(w, safe='')}",
                         }
                     )
@@ -281,7 +406,6 @@ class DictionaryCache:
                 return items
 
             src_synonyms_out = _build_syn_list(lang1, lang2, 8)
-            dest_synonyms_out = _build_syn_list(lang2, lang1, 5)
             en_synonyms_out = _build_syn_list("en", "ti", 5) if pair in ("de/ti", "ti/de") else []
 
             # Filter antonyms strictly to {lang1, lang2}
@@ -302,11 +426,20 @@ class DictionaryCache:
                     )
 
             # Filter examples strictly to non_ti_lang (en for en/ti & ti/en; de for de/ti & ti/de)
+            if lang1 == "ti":
+                non_ti_candidates = [t["word"] for t in translations_out]
+                ti_candidates = [canonical_word] + [s["word"] for s in src_synonyms_out]
+            else:
+                non_ti_candidates = [canonical_word] + [s["word"] for s in src_synonyms_out]
+                ti_candidates = [t["word"] for t in translations_out]
+
             examples_out = [
                 {
                     "lang": ex.get("l"),
                     "sentence": ex.get("s"),
                     "tiSentence": ex.get("ti"),
+                    "sentenceParts": highlight_segments(ex.get("s"), non_ti_candidates, is_geez=False),
+                    "tiSentenceParts": highlight_segments(ex.get("ti"), ti_candidates, is_geez=True),
                     "flag": ex.get("f"),
                 }
                 for ex in sc.get("ex", [])
@@ -323,9 +456,8 @@ class DictionaryCache:
                     "bridgeDef": bridge_def,
                     "translations": translations_out,
                     "srcSynonyms": src_synonyms_out,
-                    "destSynonyms": dest_synonyms_out,
                     "enSynonyms": en_synonyms_out,
-                    "synonyms": src_synonyms_out + dest_synonyms_out,
+                    "synonyms": src_synonyms_out,
                     "antonyms": antonyms_out,
                     "examples": examples_out,
                 }

@@ -52,18 +52,21 @@ def get_settings() -> Settings:
     """Build settings from environment variables."""
     sqlite_path = Path(os.getenv("SQLITE_DB_PATH") or str(DEFAULT_SQLITE_PATH))
     gcs_db_uri = (os.getenv("GCS_DB_URI") or "").strip() or None
+    recaptcha_site_key = os.getenv("RECAPTCHA_SITE_KEY") or None
+    recaptcha_secret_key = os.getenv("RECAPTCHA_SECRET_KEY") or None
+    default_unverified = "2" if (recaptcha_site_key and recaptcha_secret_key) else "50"
     return Settings(
         use_sqlite=_parse_bool(os.getenv("USE_SQLITE"), default=sqlite_path.exists() or bool(gcs_db_uri)),
         sqlite_path=sqlite_path,
         gcs_db_uri=gcs_db_uri,
         allowed_origins=_parse_csv(os.getenv("ALLOWED_ORIGINS"), default="*"),
-        recaptcha_site_key=os.getenv("RECAPTCHA_SITE_KEY") or None,
-        recaptcha_secret_key=os.getenv("RECAPTCHA_SECRET_KEY") or None,
+        recaptcha_site_key=recaptcha_site_key,
+        recaptcha_secret_key=recaptcha_secret_key,
         recaptcha_min_score=float(os.getenv("RECAPTCHA_MIN_SCORE", "0.5")),
         session_secret=os.getenv("SESSION_SECRET") or secrets.token_hex(32),
         session_ttl_seconds=int(os.getenv("SESSION_TTL_SECONDS", "7200")),
         rate_window_seconds=int(os.getenv("RATE_WINDOW_SECONDS", "600")),
-        unverified_limit_per_window=int(os.getenv("UNVERIFIED_LIMIT_PER_WINDOW", "2")),
+        unverified_limit_per_window=int(os.getenv("UNVERIFIED_LIMIT_PER_WINDOW", default_unverified)),
         verified_limit_per_window=int(os.getenv("VERIFIED_LIMIT_PER_WINDOW", "50")),
         abuser_log_interval_seconds=int(os.getenv("ABUSER_LOG_INTERVAL_SECONDS", "600")),
         adsense_client_id=os.getenv("ADSENSE_CLIENT_ID", "ca-pub-5886573145006031"),

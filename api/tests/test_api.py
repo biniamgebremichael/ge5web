@@ -21,7 +21,7 @@ sys.path.insert(0, str(API_DIR))
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from app.cache import DictionaryCache
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.gcs_db import build_gcs_media_url, ensure_sqlite_db, parse_gcs_uri
 from app.main import create_app
 from app.security import SESSION_COOKIE_NAME, SecurityManager
@@ -448,6 +448,8 @@ def test_search_suggest_routing_and_strict_pair_filtering(compiled_db: Path) -> 
         assert r_en.status_code == 200
         html_en = r_en.text
         assert "a strong positive emotion of regard and affection" in html_en
+        assert '<span class="underline decoration-2 underline-offset-2 font-medium">love</span>' in html_en
+        assert '<span class="underline decoration-2 underline-offset-2 font-medium">ፍቕሮም</span>' in html_en
         assert "Show 6 more (6 of 8 shown)" in html_en
         assert "/en/ti/love?limit=12#sense-6" in html_en
         assert html_en.count('class="adsbygoogle"') == 1
@@ -478,7 +480,7 @@ def test_strict_visibility_de_ti_and_ti_de_bridge_and_redirects(compiled_db: Pat
         r_de = client.get("/de/ti/Liebe", headers=headers)
         assert r_de.status_code == 200
         assert "ein starkes Gefühl der Zuneigung" in r_de.text
-        assert "ihre Liebe zur Musik" in r_de.text
+        assert 'ihre <span class="underline decoration-2 underline-offset-2 font-medium">Liebe</span> zur Musik' in r_de.text
         assert "a strong positive emotion" not in r_de.text
         assert "their love for their country" not in r_de.text
 
@@ -488,17 +490,18 @@ def test_strict_visibility_de_ti_and_ti_de_bridge_and_redirects(compiled_db: Pat
         assert "ሓያል ኣወንታዊ ስምዒት ፍቕሪ" in r_tide.text
         assert "ein starkes Gefühl der Zuneigung" in r_tide.text
         assert "a strong positive emotion of regard and affection" not in r_tide.text  # No EN definition sentence
-        assert "ihre Liebe zur Musik" in r_tide.text
+        assert 'ihre <span class="underline decoration-2 underline-offset-2 font-medium">Liebe</span> zur Musik' in r_tide.text
         assert "their love for their country" not in r_tide.text  # No EN examples
+        assert "Synonyms:" not in r_tide.text
         assert "passion" in r_tide.text  # EN synonym shown on 2nd + line
         assert "affection" in r_tide.text
-        assert "ሓልዮት" in r_tide.text  # TI source synonym pill
-        assert "Zuneigung" in r_tide.text  # DE destination synonym on 1st + line
+        assert "ሓልዮት" in r_tide.text  # TI source synonym inline link
+        assert "Zuneigung" in r_tide.text  # DE destination word merged into pill row
 
         # /ti/en/ፍቕሪ: Tigrinya + English ONLY, no German
         r_tien = client.get(f"/ti/en/{quote('ፍቕሪ')}", headers=headers)
         assert r_tien.status_code == 200
-        assert "their love for their country" in r_tien.text
+        assert 'their <span class="underline decoration-2 underline-offset-2 font-medium">love</span> for their country' in r_tien.text
         assert "ihre Liebe zur Musik" not in r_tien.text
         assert "Zuneigung" not in r_tien.text
 
@@ -736,8 +739,8 @@ def test_real_dictionary_bundle_smoke() -> None:
         assert fiqri_ti_de["found"] is True
         assert fiqri_ti_de["senses"][0]["bridgeDef"] is None
         for s in fiqri_ti_de["senses"]:
+            assert len(s["translations"]) <= 8
             assert len(s["srcSynonyms"]) <= 8
-            assert len(s["destSynonyms"]) <= 5
             assert len(s["enSynonyms"]) <= 5
             assert all(ex["lang"] == "de" for ex in s["examples"])
 
@@ -745,8 +748,8 @@ def test_real_dictionary_bundle_smoke() -> None:
         assert liebe_de_ti["found"] is True
         for s in liebe_de_ti["senses"]:
             assert s["bridgeDef"] is None
+            assert len(s["translations"]) <= 8
             assert len(s["srcSynonyms"]) <= 8
-            assert len(s["destSynonyms"]) <= 5
             assert len(s["enSynonyms"]) <= 5
             assert all(ex["lang"] == "de" for ex in s["examples"])
 
@@ -816,4 +819,15 @@ def test_gcs_db_uri_parsing_and_startup_download(compiled_db: Path, tmp_path: Pa
             await cache.shutdown()
 
     asyncio.run(_run())
+
+
+def test_local_dev_unverified_limit_defaults_higher_without_recaptcha(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RECAPTCHA_SITE_KEY", raising=False)
+    monkeypatch.delenv("RECAPTCHA_SECRET_KEY", raising=False)
+    monkeypatch.delenv("UNVERIFIED_LIMIT_PER_WINDOW", raising=False)
+    assert get_settings().unverified_limit_per_window == 50
+
+    monkeypatch.setenv("RECAPTCHA_SITE_KEY", "site-key")
+    monkeypatch.setenv("RECAPTCHA_SECRET_KEY", "secret-key")
+    assert get_settings().unverified_limit_per_window == 2
 
