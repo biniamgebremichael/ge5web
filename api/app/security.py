@@ -40,6 +40,7 @@ _BLOCKED_BOT_UAS = (
     "ccbot",
     "meta-externalagent",
     "meta-externalads",
+    "meta-webindexer",
     "scrapy",
     "python-requests",
     "python-urllib",
@@ -257,12 +258,23 @@ class SecurityManager:
         )
         return hits <= self._settings.contact_rate_limit
 
-    def _record_abuser(self, client_ip: str, user_agent: str, reason: str, count: int) -> None:
+    def _record_abuser(
+        self,
+        client_ip: str,
+        user_agent: str,
+        reason: str,
+        count: int,
+        *,
+        xff: str = "",
+        socket_ip: str = "",
+    ) -> None:
         now = self._now()
         rec = self._abusers.get(client_ip)
         if rec is None:
             rec = {
                 "ip": client_ip,
+                "xff": xff[:180],
+                "socketIp": socket_ip,
                 "ua": user_agent[:180],
                 "reason": reason,
                 "blockedCount": 1,
@@ -273,6 +285,8 @@ class SecurityManager:
             self._abusers[client_ip] = rec
         else:
             self._abusers.move_to_end(client_ip)
+            rec["xff"] = xff[:180]
+            rec["socketIp"] = socket_ip
             rec["ua"] = user_agent[:180]
             rec["reason"] = reason
             rec["blockedCount"] += 1
@@ -289,6 +303,8 @@ class SecurityManager:
         payload = {
             "event": "abuser_detected",
             "ip": rec["ip"],
+            "xff": rec.get("xff", ""),
+            "socketIp": rec.get("socketIp", ""),
             "userAgent": rec["ua"],
             "reason": rec["reason"],
             "blockedCount": rec["blockedCount"],
@@ -305,17 +321,63 @@ class SecurityManager:
             if rec.get("pendingLog"):
                 self._emit_abuser_warning(rec, now)
 
+    def _block_lookup(
+        self,
+        request: Request,
+        *,
+        client_ip: str,
+        user_agent: str,
+        reason: str,
+        status_code: int,
+        hits: int,
+        has_valid_session: bool = False,
+    ) -> AccessDecision:
+        xff = request.headers.get("x-forwarded-for", "")
+        socket_ip = request.client.host if request.client and request.client.host else ""
+        self._record_abuser(
+            client_ip,
+            user_agent,
+            reason,
+            hits,
+            xff=xff,
+            socket_ip=socket_ip,
+        )
+        logger.info(
+            json.dumps(
+                {
+                    "event": "lookup_blocked",
+                    "status": status_code,
+                    "reason": reason,
+                    "ip": client_ip,
+                    "xff": xff[:180],
+                    "socketIp": socket_ip,
+                    "path": request.url.path[:120],
+                    "userAgent": user_agent[:180],
+                },
+                ensure_ascii=False,
+            )
+        )
+        return AccessDecision(
+            allowed=False,
+            reason=reason,
+            has_valid_session=has_valid_session,
+            status_code=status_code,
+            remaining=0,
+        )
+
     async def check_lookup_access(self, request: Request) -> AccessDecision:
         """Evaluate bot rules, Googlebot DNS allowlist, session cookie, and IP rate limit."""
         client_ip = extract_client_ip(request)
         user_agent = request.headers.get("user-agent", "")
 
         if self.is_blocked_bot_ua(user_agent):
-            self._record_abuser(client_ip, user_agent, "blocked_bot_ua", 1)
-            return AccessDecision(
-                allowed=False,
+            return self._block_lookup(
+                request,
+                client_ip=client_ip,
+                user_agent=user_agent,
                 reason="blocked_bot_ua",
                 status_code=410,
+                hits=1,
             )
 
         cookie_token = request.cookies.get(SESSION_COOKIE_NAME) or request.cookies.get(
@@ -328,13 +390,14 @@ class SecurityManager:
             hits = self._record_ip_hit(client_ip, now)
             limit = self._settings.verified_limit_per_window
             if hits > limit:
-                self._record_abuser(client_ip, user_agent, "verified_rate_limit", hits)
-                return AccessDecision(
-                    allowed=False,
+                return self._block_lookup(
+                    request,
+                    client_ip=client_ip,
+                    user_agent=user_agent,
                     reason="verified_rate_limit",
-                    has_valid_session=True,
                     status_code=429,
-                    remaining=0,
+                    hits=hits,
+                    has_valid_session=True,
                 )
             return AccessDecision(
                 allowed=True,
@@ -357,13 +420,13 @@ class SecurityManager:
 
         unverified_limit = self._settings.unverified_limit_per_window
         if hits > unverified_limit:
-            self._record_abuser(client_ip, user_agent, "captcha_required", hits)
-            return AccessDecision(
-                allowed=False,
+            return self._block_lookup(
+                request,
+                client_ip=client_ip,
+                user_agent=user_agent,
                 reason="captcha_required",
-                has_valid_session=False,
                 status_code=429,
-                remaining=0,
+                hits=hits,
             )
 
         return AccessDecision(

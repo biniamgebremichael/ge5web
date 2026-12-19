@@ -60,6 +60,9 @@ Disallow: /
 User-agent: meta-externalads
 Disallow: /
 
+User-agent: meta-webindexer
+Disallow: /
+
 User-agent: *
 Disallow: /
 """
@@ -406,6 +409,8 @@ def create_app(
                 request.headers.get("user-agent", ""),
                 "recaptcha_failed",
                 1,
+                xff=request.headers.get("x-forwarded-for", ""),
+                socket_ip=request.client.host if request.client and request.client.host else "",
             )
             raise HTTPException(
                 status_code=403,

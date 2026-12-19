@@ -576,23 +576,34 @@ def test_security_rate_limits_googlebot_captcha_and_abuser_logging(compiled_db: 
             assert client.get("/", headers={"x-forwarded-for": "198.51.100.1"}).status_code == 200
 
         # 2. Blocked scraper UAs get 410 Gone and appear in robots.txt
-        for bot_ua in ("AhrefsBot/7.0", "meta-externalagent/1.1", "meta-externalads/1.0"):
+        for bot_ua in ("AhrefsBot/7.0", "meta-externalagent/1.1", "meta-externalads/1.0", "meta-webindexer/1.1"):
             bad = client.get("/en/ti/love", headers={"x-forwarded-for": "198.51.100.2", "user-agent": bot_ua})
             assert bad.status_code == 410
         robots_txt = client.get("/robots.txt").text
         assert "User-agent: meta-externalagent\nDisallow: /" in robots_txt
         assert "User-agent: meta-externalads\nDisallow: /" in robots_txt
+        assert "User-agent: meta-webindexer\nDisallow: /" in robots_txt
 
-        # 3. Unverified human gets 2 lookups, 3rd returns 429 challenge page
-        human_hdrs = {"x-forwarded-for": "203.0.113.10", "user-agent": "Mozilla/5.0"}
+        # 3. Unverified human gets 2 lookups, 3rd returns 429 challenge page and logs X-Forwarded-For
+        human_hdrs = {"x-forwarded-for": "203.0.113.10, 66.249.82.194", "user-agent": "Mozilla/5.0"}
         assert client.get("/en/ti/love", headers=human_hdrs).status_code == 200
         assert client.get("/en/ti/hand", headers=human_hdrs).status_code == 200
-        with caplog.at_level(logging.WARNING, logger="geez.security"):
+        with caplog.at_level(logging.INFO, logger="geez.security"):
             caplog.clear()
             chal = client.get("/en/ti/love?limit=6", headers={**human_hdrs, "host": "geez-customer-api-xyz.a.run.app"})
             assert chal.status_code == 429
             assert "Verification Required" in chal.text
-            assert any("abuser_detected" in r.message for r in caplog.records)
+            abuser_recs = [json.loads(r.message) for r in caplog.records if "abuser_detected" in r.message]
+            blocked_recs = [json.loads(r.message) for r in caplog.records if "lookup_blocked" in r.message]
+            assert abuser_recs and abuser_recs[0]["ip"] == "203.0.113.10"
+            assert abuser_recs[0]["xff"] == "203.0.113.10, 66.249.82.194"
+            assert blocked_recs and blocked_recs[0]["xff"] == "203.0.113.10, 66.249.82.194"
+            # 4th request still emits lookup_blocked with xff even while abuser_detected is throttled
+            caplog.clear()
+            assert client.get("/en/ti/love", headers=human_hdrs).status_code == 429
+            assert not any("abuser_detected" in r.message for r in caplog.records)
+            blocked_recs_2 = [json.loads(r.message) for r in caplog.records if "lookup_blocked" in r.message]
+            assert blocked_recs_2 and blocked_recs_2[0]["xff"] == "203.0.113.10, 66.249.82.194"
 
         # Ensure challenge page redirect stays root-relative (never leaks Cloud Run .run.app host)
         cfg_recap = _make_settings(
@@ -638,6 +649,64 @@ def test_security_rate_limits_googlebot_captcha_and_abuser_logging(compiled_db: 
             dns_ok[0] = True
             clock[0] += 61.0
             assert flaky_client.get("/en/ti/love", headers=hdrs_proxy).status_code == 200
+
+
+def test_google_proxy_ips_never_get_429_under_prod_recaptcha(compiled_db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Simulate real Google proxy/crawler IPs behind Firebase Hosting with reCAPTCHA enabled (limit=2)."""
+    import socket
+    from app.security import verify_google_dns_sync
+
+    google_ptrs = {
+        "66.249.93.38": "google-proxy-66-249-93-38.google.com",
+        "66.249.93.132": "google-proxy-66-249-93-132.google.com",
+        "74.125.209.201": "google-proxy-74-125-209-201.google.com",
+        "74.125.212.142": "google-proxy-74-125-212-142.google.com",
+        "66.249.93.225": "google-proxy-66-249-93-225.google.com",
+    }
+    ptr_to_ip = {host: ip for ip, host in google_ptrs.items()}
+
+    def _fake_gethostbyaddr(ip: str):
+        if ip in google_ptrs:
+            return (google_ptrs[ip], [], [ip])
+        raise socket.herror(1, "Unknown host")
+
+    def _fake_getaddrinfo(host: str, *_args, **_kwargs):
+        ip = ptr_to_ip.get(host.rstrip("."))
+        if ip:
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 0))]
+        raise socket.gaierror(2, "Name or service not known")
+
+    monkeypatch.setattr(socket, "gethostbyaddr", _fake_gethostbyaddr)
+    monkeypatch.setattr(socket, "getaddrinfo", _fake_getaddrinfo)
+
+    cfg = _make_settings(
+        compiled_db,
+        recaptcha_site_key="prod-site-key",
+        recaptcha_secret_key="prod-secret-key",
+    )
+    assert cfg.unverified_limit_per_window == 2
+    app = create_app(cfg, security=SecurityManager(cfg, dns_verifier=verify_google_dns_sync))
+    uas = ("Googlebot/2.1", "GoogleOther", "Google-Read-Aloud", "APIs-Google", "Mozilla/5.0")
+
+    with TestClient(app) as client:
+        for ip in google_ptrs:
+            for idx, ua in enumerate(uas):
+                resp = client.get(
+                    "/en/ti/love",
+                    headers={
+                        "x-forwarded-for": f"{ip}, 10.0.0.1",
+                        "user-agent": ua,
+                        "host": "geez-customer-api-uc.a.run.app",
+                    },
+                )
+                assert resp.status_code == 200, f"IP {ip} UA={ua!r} req#{idx+1} got {resp.status_code}"
+                assert "Verification Required" not in resp.text
+
+        # Control: non-Google IP still gets 429 on 3rd request
+        non_google_hdrs = {"x-forwarded-for": "198.51.100.99, 10.0.0.1", "user-agent": "Mozilla/5.0"}
+        assert client.get("/en/ti/love", headers=non_google_hdrs).status_code == 200
+        assert client.get("/en/ti/hand", headers=non_google_hdrs).status_code == 200
+        assert client.get("/en/ti/love", headers=non_google_hdrs).status_code == 429
 
 
 def test_firebase_hosting_proxy_cookie_stripping_and_429_recovery(compiled_db: Path) -> None:
