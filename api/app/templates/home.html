@@ -5,41 +5,89 @@
 {% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 py-8">
-  <section class="bg-white border border-slate-200 rounded-lg p-6 shadow-sm">
-    <h1 class="text-2xl font-bold text-slate-900 mb-2">English, German &amp; Tigrinya Dictionary</h1>
-    <p class="text-slate-600 mb-5">
-      WordNet-organized meanings, direct translations, synonyms, antonyms, and bilingual example sentences across
-      <strong>English ↔ Tigrinya</strong> and <strong>Deutsch ↔ Tigrinya</strong>.
+  <!-- Site Overview & Languages Banner (right below main search head) -->
+  <section class="rounded-lg bg-surface-container-lowest border border-outline p-5 sm:p-6 flex flex-col gap-3">
+    <p class="font-body text-body-lg text-on-surface leading-relaxed">
+      Explore over <strong class="text-primary font-semibold">60,000 Tigrinya words</strong> paired across
+      <strong class="text-primary font-semibold">3 live languages</strong> — <strong class="text-primary font-semibold">English</strong>,
+      <strong class="text-primary font-semibold">German (Deutsch)</strong>, and <strong class="text-primary font-semibold">Tigrinya</strong> —
+      complete with pronunciation audio, phonetic reading guides, synonyms, antonyms, and bilingual example sentences.
+      Switch translation directions anytime using the language menu above, or open the
+      <a href="https://www.tigrinyatranslate.com/" target="_blank" rel="noopener noreferrer" class="underline text-secondary font-label hover:text-primary transition-colors duration-state-change">sentence translator</a>,
+      which translates 7 languages into Tigrinya to help you understand full messages in context.
     </p>
+    <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-outline">
+      <span class="font-mono text-mono-sm uppercase text-secondary">Coming soon:</span>
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline font-mono text-mono-sm text-on-surface-variant">Dutch (NL)</span>
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline font-mono text-mono-sm text-on-surface-variant">Norwegian (NO)</span>
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline font-mono text-mono-sm text-on-surface-variant">French (FR)</span>
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline font-mono text-mono-sm text-on-surface-variant">Italian (IT)</span>
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline font-mono text-mono-sm text-on-surface-variant">Swedish (SE)</span>
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline font-mono text-mono-sm text-on-surface-variant">Danish (DK)</span>
+    </div>
+  </section>
 
-    <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-3">Sample Words</h2>
-    <div class="flex flex-wrap gap-2">
-      <a href="/en/ti/love" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
-        <span>love</span>
-        <span class="text-xs text-slate-500">EN → TI</span>
+  <!-- 3 Explanatory Boxes for Language Learners -->
+  <section class="grid grid-cols-1 md:grid-cols-3 gap-5" aria-label="How each word entry is displayed">
+    <div class="rounded-lg bg-surface-container-lowest border border-outline p-5 flex flex-col gap-2">
+      <span class="font-mono text-mono-sm uppercase text-secondary">01 · By Meaning</span>
+      <h3 class="font-headline text-headline-sm text-primary">Meanings &amp; Translations</h3>
+      <p class="font-body text-body-md text-on-surface-variant leading-relaxed">
+        Words often have more than one meaning, so each meaning gets its own card with the everyday ones shown first. Every card gives simple definitions in both languages, the word type (noun, verb, adjective), and clickable translation chips with a Latin reading guide to help you read Tigrinya script.
+      </p>
+    </div>
+
+    <div class="rounded-lg bg-surface-container-lowest border border-outline p-5 flex flex-col gap-2">
+      <span class="font-mono text-mono-sm uppercase text-secondary">02 · Word Links</span>
+      <h3 class="font-headline text-headline-sm text-primary">Similar &amp; Opposite Words</h3>
+      <p class="font-body text-body-md text-on-surface-variant leading-relaxed">
+        Build your vocabulary faster with quick color cues inside each card: a green <strong class="text-on-success-container">+</strong> lists words with a similar meaning (synonyms), while a red <strong class="text-on-error-container">−</strong> lists opposite words (antonyms) in both languages. Click any word to jump straight to its page, or type spelling variations and still find the root word.
+      </p>
+    </div>
+
+    <div class="rounded-lg bg-surface-container-lowest border border-outline p-5 flex flex-col gap-2">
+      <span class="font-mono text-mono-sm uppercase text-secondary">03 · In Context</span>
+      <h3 class="font-headline text-headline-sm text-primary">Audio &amp; Example Sentences</h3>
+      <p class="font-body text-body-md text-on-surface-variant leading-relaxed">
+        Tap the speaker icon beside the word at the top to hear how it sounds out loud. Inside each meaning card, you will find real side-by-side bilingual example sentences with the matching word underlined, so you can see exactly how it is used in natural conversation.
+      </p>
+    </div>
+  </section>
+
+  <!-- Example Words (below explanatory boxes) -->
+  <section class="rounded-lg bg-surface-container-lowest border border-outline p-5 sm:p-6 flex flex-col gap-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-outline">
+      <div>
+        <h2 class="font-headline text-headline-md text-primary">Explore Sample Entries</h2>
+        <p class="font-body text-body-md text-on-surface-variant mt-0.5">Try a sample word in English, ትግርኛ, or Deutsch to see a full entry.</p>
+      </div>
+      <span class="font-mono text-mono-sm uppercase tracking-wide text-secondary">3 LANGUAGES</span>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <a href="/en/ti/welcome" class="flex items-center justify-between p-4 rounded-md bg-surface-container-low border border-outline hover:border-secondary hover:bg-secondary-container no-underline transition-colors duration-state-change">
+        <div>
+          <div class="font-label text-label-lg text-primary">welcome → ተቐበለ</div>
+          <div class="font-body text-body-md text-on-surface-variant mt-0.5">English · Tigrinya</div>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full bg-surface-container-lowest border border-outline font-mono text-mono-sm text-primary">EN → TI</span>
       </a>
-      <a href="/de/ti/Liebe" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
-        <span>Liebe</span>
-        <span class="text-xs text-slate-500">DE → TI</span>
+
+      <a href="/ti/en/%E1%88%98%E1%88%AD%E1%88%93%E1%89%A3" class="flex items-center justify-between p-4 rounded-md bg-surface-container-low border border-outline hover:border-secondary hover:bg-secondary-container no-underline transition-colors duration-state-change">
+        <div>
+          <div class="font-label text-label-lg text-primary">መርሓባ → welcome</div>
+          <div class="font-body text-body-md text-on-surface-variant mt-0.5">ትግርኛ · reverse lookup</div>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full bg-surface-container-lowest border border-outline font-mono text-mono-sm text-primary">TI → EN</span>
       </a>
-      <a href="/ti/en/%E1%8D%8D%E1%89%95%E1%88%AA" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
-        <span>ፍቕሪ</span>
-        <span class="text-xs text-slate-500">TI → EN</span>
-      </a>
-      <a href="/ti/de/%E1%8D%8D%E1%89%95%E1%88%AA" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
-        <span>ፍቕሪ</span>
-        <span class="text-xs text-slate-500">TI → DE</span>
-      </a>
-      <a href="/en/ti/smart" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
-        <span>smart</span>
-        <span class="text-xs text-slate-500">EN → TI</span>
-      </a>
-      <a href="/en/ti/hand" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-800 no-underline">
-        <span>hand</span>
-        <span class="text-xs text-slate-500">EN → TI</span>
+
+      <a href="/de/ti/willkommen" class="flex items-center justify-between p-4 rounded-md bg-surface-container-low border border-outline hover:border-secondary hover:bg-secondary-container no-underline transition-colors duration-state-change">
+        <div>
+          <div class="font-label text-label-lg text-primary">willkommen → መርሓባ</div>
+          <div class="font-body text-body-md text-on-surface-variant mt-0.5">Deutsch · Tigrinya</div>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full bg-surface-container-lowest border border-outline font-mono text-mono-sm text-primary">DE → TI</span>
       </a>
     </div>
   </section>
-</div>
 {% endblock %}

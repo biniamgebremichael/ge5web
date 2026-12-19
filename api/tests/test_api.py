@@ -23,6 +23,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 from app.cache import DictionaryCache
 from app.config import Settings, get_settings
 from app.gcs_db import build_gcs_media_url, ensure_sqlite_db, parse_gcs_uri
+from app.mailer import MailNotConfiguredError, _build_contact_message, send_contact_email
 from app.main import create_app
 from app.security import SESSION_COOKIE_NAME, SecurityManager
 from app.sqlite_store import SqliteDictionaryStore
@@ -448,24 +449,42 @@ def test_search_suggest_routing_and_strict_pair_filtering(compiled_db: Path) -> 
         assert r_en.status_code == 200
         html_en = r_en.text
         assert "a strong positive emotion of regard and affection" in html_en
-        assert '<span class="underline decoration-2 underline-offset-2 font-medium">love</span>' in html_en
-        assert '<span class="underline decoration-2 underline-offset-2 font-medium">ፍቕሮም</span>' in html_en
+        assert '<span class="underline text-secondary">love</span>' in html_en
+        assert '<span class="underline text-secondary font-medium">ፍቕሮም</span>' in html_en
         assert "Show 6 more (6 of 8 shown)" in html_en
         assert "/en/ti/love?limit=12#sense-6" in html_en
-        assert html_en.count('class="adsbygoogle"') == 1
-        assert html_en.index('id="sense-2"') < html_en.index('class="adsbygoogle"') < html_en.index('id="sense-3"')
+        assert html_en.count('class="adsbygoogle"') == 3
+        assert (
+            html_en.index('id="sense-2"')
+            < html_en.index('id="sense-ad-slot-2"')
+            < html_en.index('id="sense-3"')
+            < html_en.index('id="sense-4"')
+            < html_en.index('id="sense-ad-slot-4"')
+            < html_en.index('id="sense-5"')
+            < html_en.index('id="sense-6"')
+            < html_en.index('id="sense-ad-slot-6"')
+        )
         assert "Zuneigung" not in html_en
         assert "ihre Liebe zur Musik" not in html_en
         assert "Hass" not in html_en
         # Queried word 'love' and direct translation 'ፍቕሪ' excluded from synonyms
         assert "passion" in html_en
+        # Antonyms split into destination (TI) list first, then source (EN) list, inline without language badge or boxes
+        assert ">#1<" not in html_en
+        assert html_en.count('aria-label="Antonyms"') == 2
+        assert html_en.index("ጽልኢ") < html_en.index("hatred")
+        assert '<span class="font-mono text-xs text-wf-muted">TI</span>' not in html_en
+        assert '<span class="font-mono text-xs text-wf-muted">EN</span>' not in html_en
+        assert 'class="font-body text-body-md text-on-surface-variant hover:text-secondary no-underline transition-colors duration-state-change">ጽልኢ</a>' in html_en
+        assert 'class="font-body text-body-md text-on-surface-variant hover:text-secondary no-underline transition-colors duration-state-change">passion</a>' in html_en
 
-        # 5. Ambiguous Latin word 'hand' (1 sense) shows Also in Deutsch banner and no ad slot
+        # 5. Ambiguous Latin word 'hand' (1 sense) shows Also in Deutsch banner and AdSense slot after #sense-1
         r_hand = client.get("/en/ti/hand")
         assert r_hand.status_code == 200
         assert "Also in Deutsch" in r_hand.text
         assert "/de/ti/hand" in r_hand.text
-        assert 'class="adsbygoogle"' not in r_hand.text
+        assert r_hand.text.count('class="adsbygoogle"') == 1
+        assert r_hand.text.index('id="sense-1"') < r_hand.text.index('id="sense-ad-slot-1"')
 
 
 def test_strict_visibility_de_ti_and_ti_de_bridge_and_redirects(compiled_db: Path) -> None:
@@ -480,7 +499,7 @@ def test_strict_visibility_de_ti_and_ti_de_bridge_and_redirects(compiled_db: Pat
         r_de = client.get("/de/ti/Liebe", headers=headers)
         assert r_de.status_code == 200
         assert "ein starkes Gefühl der Zuneigung" in r_de.text
-        assert 'ihre <span class="underline decoration-2 underline-offset-2 font-medium">Liebe</span> zur Musik' in r_de.text
+        assert 'ihre <span class="underline text-secondary">Liebe</span> zur Musik' in r_de.text
         assert "a strong positive emotion" not in r_de.text
         assert "their love for their country" not in r_de.text
 
@@ -490,18 +509,19 @@ def test_strict_visibility_de_ti_and_ti_de_bridge_and_redirects(compiled_db: Pat
         assert "ሓያል ኣወንታዊ ስምዒት ፍቕሪ" in r_tide.text
         assert "ein starkes Gefühl der Zuneigung" in r_tide.text
         assert "a strong positive emotion of regard and affection" not in r_tide.text  # No EN definition sentence
-        assert 'ihre <span class="underline decoration-2 underline-offset-2 font-medium">Liebe</span> zur Musik' in r_tide.text
+        assert 'ihre <span class="underline text-secondary">Liebe</span> zur Musik' in r_tide.text
         assert "their love for their country" not in r_tide.text  # No EN examples
         assert "Synonyms:" not in r_tide.text
-        assert "passion" in r_tide.text  # EN synonym shown on 2nd + line
+        assert "passion" in r_tide.text  # EN synonym shown inline after TI group with green + icon
         assert "affection" in r_tide.text
         assert "ሓልዮት" in r_tide.text  # TI source synonym inline link
         assert "Zuneigung" in r_tide.text  # DE destination word merged into pill row
+        assert r_tide.text.index('aria-label="Synonyms"') < r_tide.text.index("ሓልዮት") < r_tide.text.index('aria-label="English synonyms"') < r_tide.text.index("passion")
 
         # /ti/en/ፍቕሪ: Tigrinya + English ONLY, no German
         r_tien = client.get(f"/ti/en/{quote('ፍቕሪ')}", headers=headers)
         assert r_tien.status_code == 200
-        assert 'their <span class="underline decoration-2 underline-offset-2 font-medium">love</span> for their country' in r_tien.text
+        assert 'their <span class="underline text-secondary">love</span> for their country' in r_tien.text
         assert "ihre Liebe zur Musik" not in r_tien.text
         assert "Zuneigung" not in r_tien.text
 
@@ -521,10 +541,27 @@ def test_strict_visibility_de_ti_and_ti_de_bridge_and_redirects(compiled_db: Pat
         assert r_inf.status_code == 200
         assert "ኣፍረየ" in r_inf.text
 
-        # True not found -> 404
+        # True not found word -> 404 lookup page
         r_404 = client.get("/en/ti/notarealword", headers=headers)
         assert r_404.status_code == 404
         assert "Word not found" in r_404.text
+
+        # Unsupported page routes forward to main page `/` instead of JSON {"detail": "Not Found"}
+        for bad_path in ("/unsupported", "/fr/ti/bonjour", "/en/", "/en/ti/"):
+            r_redir = client.get(bad_path, follow_redirects=False)
+            assert r_redir.status_code == 302, f"Expected 302 for {bad_path}, got {r_redir.status_code}"
+            assert r_redir.headers["location"] == "/"
+
+        for bad_path in ("/en", "/unsupported/nested/page"):
+            r_followed = client.get(bad_path, follow_redirects=True)
+            assert r_followed.status_code == 200
+            assert str(r_followed.url).endswith("/")
+            assert "Explore Sample Entries" in r_followed.text
+            assert '"Not Found"' not in r_followed.text
+
+        # Missing API/image paths keep 404 JSON instead of returning HTML
+        assert client.get("/api/nonexistent").status_code == 404
+        assert client.get("/img/nonexistent.png").status_code == 404
 
 
 def test_security_rate_limits_googlebot_captcha_and_abuser_logging(compiled_db: Path, caplog: pytest.LogCaptureFixture) -> None:
@@ -538,9 +575,13 @@ def test_security_rate_limits_googlebot_captcha_and_abuser_logging(compiled_db: 
         for _ in range(10):
             assert client.get("/", headers={"x-forwarded-for": "198.51.100.1"}).status_code == 200
 
-        # 2. Blocked scraper UA gets 410 Gone
-        bad = client.get("/en/ti/love", headers={"x-forwarded-for": "198.51.100.2", "user-agent": "AhrefsBot/7.0"})
-        assert bad.status_code == 410
+        # 2. Blocked scraper UAs get 410 Gone and appear in robots.txt
+        for bot_ua in ("AhrefsBot/7.0", "meta-externalagent/1.1", "meta-externalads/1.0"):
+            bad = client.get("/en/ti/love", headers={"x-forwarded-for": "198.51.100.2", "user-agent": bot_ua})
+            assert bad.status_code == 410
+        robots_txt = client.get("/robots.txt").text
+        assert "User-agent: meta-externalagent\nDisallow: /" in robots_txt
+        assert "User-agent: meta-externalads\nDisallow: /" in robots_txt
 
         # 3. Unverified human gets 2 lookups, 3rd returns 429 challenge page
         human_hdrs = {"x-forwarded-for": "203.0.113.10", "user-agent": "Mozilla/5.0"}
@@ -579,6 +620,24 @@ def test_security_rate_limits_googlebot_captcha_and_abuser_logging(compiled_db: 
         assert SESSION_COOKIE_NAME in v_resp.cookies
         assert v_resp.headers.get("cache-control") == "private, no-store"
         assert client.get("/api/v1/lookup?dir=en/ti&term=love", headers=human_hdrs).status_code == 200
+
+        # 5. Verified *.google.com / *.googlebot.com IP bypasses rate limits & captcha regardless of UA
+        for ua in ("GoogleOther", "Google-Read-Aloud", "Mozilla/5.0", "Googlebot/2.1"):
+            r_g = client.get("/en/ti/love", headers={"x-forwarded-for": "66.249.66.1", "user-agent": ua})
+            assert r_g.status_code == 200
+
+        # 6. Negative DNS cache expires in 60s (so transient Cloud Run DNS hiccups recover quickly)
+        dns_ok = [False]
+        sec_flaky = SecurityManager(cfg, dns_verifier=lambda _ip: dns_ok[0], now_fn=lambda: clock[0])
+        app_flaky = create_app(cfg, security=sec_flaky)
+        with TestClient(app_flaky) as flaky_client:
+            hdrs_proxy = {"x-forwarded-for": "66.249.93.38", "user-agent": "Mozilla/5.0"}
+            assert flaky_client.get("/en/ti/love", headers=hdrs_proxy).status_code == 200
+            assert flaky_client.get("/en/ti/hand", headers=hdrs_proxy).status_code == 200
+            assert flaky_client.get("/en/ti/love", headers=hdrs_proxy).status_code == 429
+            dns_ok[0] = True
+            clock[0] += 61.0
+            assert flaky_client.get("/en/ti/love", headers=hdrs_proxy).status_code == 200
 
 
 def test_firebase_hosting_proxy_cookie_stripping_and_429_recovery(compiled_db: Path) -> None:
@@ -668,10 +727,8 @@ def test_header_parity_between_static_ui_and_ssr_backend(compiled_db: Path, tmp_
 
     about_html = (static_out / "about.html").read_text(encoding="utf-8")
     privacy_html = (static_out / "privacy.html").read_text(encoding="utf-8")
-    assert 'href="/about" class="text-slate-700 hover:text-blue-600 no-underline active' in about_html
-    assert 'aria-current="page">About</a>' in about_html
-    assert 'href="/privacy" class="text-slate-700 hover:text-blue-600 no-underline active' in privacy_html
-    assert 'aria-current="page">Privacy</a>' in privacy_html
+    assert 'href="/about" class="hover:text-on-primary no-underline transition-colors duration-state-change active text-on-primary font-semibold" aria-current="page"' in about_html
+    assert 'href="/privacy" class="hover:text-on-primary no-underline transition-colors duration-state-change active text-on-primary font-semibold" aria-current="page"' in privacy_html
 
     cfg = _make_settings(compiled_db)
     app = create_app(cfg)
@@ -682,6 +739,14 @@ def test_header_parity_between_static_ui_and_ssr_backend(compiled_db: Path, tmp_
         assert client.get("/img/logom.png").status_code == 200
         assert client.get("/img/favicon.ico").status_code == 200
         assert client.get("/favicon.ico").status_code == 200
+        assert "Abyssinica+SIL" in ssr_home
+        assert "Abyssinica+SIL" in about_html
+        css_resp = client.get("/styles.css")
+        assert css_resp.status_code == 200
+        assert "Abyssinica SIL" in css_resp.text
+        assert "abyssinica-sil-regular" in css_resp.text
+        assert re.search(r'href="/styles\.css\?v=[0-9a-f]{8}"', ssr_home)
+        assert re.search(r'href="/styles\.css\?v=[0-9a-f]{8}"', about_html)
 
     def _extract_normalized_header(html_str: str) -> str:
         m = re.search(r"<header\b.*?</header>", html_str, flags=re.DOTALL)
@@ -689,7 +754,8 @@ def test_header_parity_between_static_ui_and_ssr_backend(compiled_db: Path, tmp_
         hdr = m.group(0)
         # Normalize active link attribute/classes for structural comparison
         hdr = re.sub(r'\s*aria-current="page"', "", hdr)
-        hdr = hdr.replace(" active text-blue-700 font-semibold", "")
+        hdr = hdr.replace(" active text-on-primary font-semibold", "")
+        hdr = hdr.replace(" text-on-primary font-semibold", " text-on-dark-muted hover:text-on-primary")
         return re.sub(r"\s+", " ", hdr).strip()
 
     ssr_hdr = _extract_normalized_header(ssr_home)
@@ -830,4 +896,224 @@ def test_local_dev_unverified_limit_defaults_higher_without_recaptcha(monkeypatc
     monkeypatch.setenv("RECAPTCHA_SITE_KEY", "site-key")
     monkeypatch.setenv("RECAPTCHA_SECRET_KEY", "secret-key")
     assert get_settings().unverified_limit_per_window == 2
+
+
+def test_en_ti_love_ssr_matches_style_layout() -> None:
+    real_db = API_DIR / "data" / "dictionary.db"
+    if not real_db.exists():
+        pytest.skip("Real compiled api/data/dictionary.db not present")
+
+    cfg = _make_settings(real_db)
+    app = create_app(cfg)
+    with TestClient(app) as client:
+        resp = client.get("/en/ti/love")
+        assert resp.status_code == 200
+        html = resp.text
+
+        # Stitch Design System palette, typography, and hero band
+        assert "Plus+Jakarta+Sans" in html
+        assert "Instrument+Serif" in html
+        assert "JetBrains+Mono" in html
+        assert "Material+Symbols+Outlined" in html
+        assert "bg-surface text-on-surface font-body antialiased" in html
+        assert "from-primary via-primary-container to-secondary text-on-primary" in html
+        assert ">Tigrinya<" in html
+        assert "dictionary, thesaurus and translation." in html
+
+        # Core structural IDs and sections matching Stitch desktop + mobile templates
+        for marker in (
+            'id="mobile-menu-toggle"',
+            'id="mobile-nav-dropdown"',
+            'id="search-form"',
+            'id="entry-headword"',
+            'id="listen-btn"',
+            'id="font-dec-btn"',
+            'id="font-inc-btn"',
+            'id="entry-lang-pair"',
+            'id="entry-sense-count"',
+            'id="sense-cards-container"',
+            'id="sense-1"',
+            'id="sense-6"',
+            'id="discover-more"',
+            'id="footer"',
+            "Discover more",
+        ):
+            assert marker in html
+
+        # Top-right EN / DE ↔ TI badge removed; mobile hides hero title when word populated
+        assert "EN / DE ↔ TI" not in html
+        assert "hidden sm:block text-balance" in html
+
+        # Home page uses 3 example words (welcome, መርሓባ, willkommen)
+        home_html = client.get("/").text
+        assert "/en/ti/welcome" in home_html
+        assert "/ti/en/%E1%88%98%E1%88%AD%E1%88%93%E1%89%A3" in home_html
+        assert "/de/ti/willkommen" in home_html
+        assert '<h1 class="text-balance">' in home_html
+
+        # 6 sense cards initially rendered + AdSense after every 2 senses (#2, #4, #6) + Show 6 more
+        assert 'id="sense-7"' not in html
+        assert "Show 6 more (6 of " in html
+        assert html.count('class="adsbygoogle"') == 3
+        assert (
+            html.index('id="sense-2"')
+            < html.index('id="sense-ad-slot-2"')
+            < html.index('id="sense-3"')
+            < html.index('id="sense-4"')
+            < html.index('id="sense-ad-slot-4"')
+            < html.index('id="sense-5"')
+            < html.index('id="sense-6"')
+            < html.index('id="sense-ad-slot-6"')
+        )
+
+    # Senses without example sentences are placed at the back of the sense list
+    store = SqliteDictionaryStore(real_db)
+    store.open()
+    try:
+        cache = DictionaryCache(cfg)
+        cache._sqlite_store = store
+        full_love = cache.lookup("en", "ti", "love", limit=50)
+        has_ex_flags = [bool(s["examples"]) for s in full_love["senses"]]
+        seen_no_ex = False
+        for flag in has_ex_flags:
+            if not flag:
+                seen_no_ex = True
+            else:
+                assert not seen_no_ex, f"Sense with example appeared after sense without example: {has_ex_flags}"
+    finally:
+        store.close()
+
+
+def test_contact_form_google_smtp_and_spam_protection(compiled_db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = _make_settings(compiled_db)
+
+    # 1. Mail builder sanitizes CRLF headers and targets biniamg@gmail.com with Reply-To
+    mime_msg = _build_contact_message(
+        cfg,
+        name="Selam\r\nBcc: evil@example.com",
+        sender_email="visitor@example.com\n",
+        message="Correction for ፍቕሪ",
+        client_ip="198.51.100.5",
+    )
+    assert mime_msg["To"] == "biniamg@gmail.com"
+    assert "visitor@example.com" in mime_msg["Reply-To"]
+    assert "\r" not in mime_msg["Subject"]
+    assert "\n" not in mime_msg["Subject"]
+    assert "Correction for ፍቕሪ" in mime_msg.get_content()
+
+    # 2. Unconfigured SMTP raises MailNotConfiguredError and returns 503 on POST /contact
+    with pytest.raises(MailNotConfiguredError):
+        asyncio.run(
+            send_contact_email(
+                cfg,
+                name="Selam",
+                sender_email="visitor@example.com",
+                message="Hello",
+                client_ip="127.0.0.1",
+            )
+        )
+
+    app_unconfigured = create_app(cfg)
+    with TestClient(app_unconfigured) as client:
+        r_503 = client.post(
+            "/contact",
+            data={"name": "Selam", "email": "visitor@example.com", "message": "Hello"},
+        )
+        assert r_503.status_code == 503
+        assert "not configured" in r_503.text
+        assert "visitor@example.com" in r_503.text  # Form preserves input
+
+    # 3. Configured SMTP sends through smtplib.SMTP_SSL
+    sent_calls: list[dict] = []
+
+    class _FakeSMTPSSL:
+        def __init__(self, host: str, port: int, timeout: int = 15) -> None:
+            sent_calls.append({"host": host, "port": port})
+
+        def __enter__(self) -> "_FakeSMTPSSL":
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def login(self, user: str, password: str) -> None:
+            sent_calls[-1]["login"] = (user, password)
+
+        def send_message(self, msg: object) -> None:
+            sent_calls[-1]["msg"] = msg
+
+    import smtplib
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", _FakeSMTPSSL)
+    monkeypatch.setenv("SMTP_USER", "biniamg@gmail.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "abcd-efgh-ijkl-mnop")
+    cfg_smtp = get_settings()
+    asyncio.run(
+        send_contact_email(
+            cfg_smtp,
+            name="Selam",
+            sender_email="visitor@example.com",
+            message="Great dictionary!",
+            client_ip="198.51.100.5",
+        )
+    )
+    assert len(sent_calls) == 1
+    assert sent_calls[0]["host"] == "smtp.gmail.com"
+    assert sent_calls[0]["port"] == 465
+    assert sent_calls[0]["login"] == ("biniamg@gmail.com", "abcd-efgh-ijkl-mnop")
+    assert sent_calls[0]["msg"]["To"] == "biniamg@gmail.com"
+
+    # 4. Route validation, honeypot drop, success delivery, and hourly rate limit
+    delivered: list[dict] = []
+
+    async def _fake_sender(
+        _cfg: Settings,
+        *,
+        name: str,
+        sender_email: str,
+        message: str,
+        client_ip: str,
+    ) -> None:
+        delivered.append(
+            {"name": name, "email": sender_email, "message": message, "ip": client_ip}
+        )
+
+    app_ok = create_app(cfg, contact_sender=_fake_sender)
+    with TestClient(app_ok) as client:
+        # Invalid email rejected cleanly with 400 and preserves message
+        r_bad = client.post(
+            "/contact",
+            data={"name": "Selam", "email": "not-an-email", "message": "Keep this text"},
+        )
+        assert r_bad.status_code == 400
+        assert "Keep this text" in r_bad.text
+        assert not delivered
+
+        # Honeypot triggered -> silent 200 thank-you without calling mail sender
+        r_bot = client.post(
+            "/contact",
+            data={"name": "Bot", "email": "bot@spam.test", "message": "Buy now", "website": "http://spam"},
+        )
+        assert r_bot.status_code == 200
+        assert "Thank you for your message" in r_bot.text
+        assert not delivered
+
+        # Valid submissions succeed up to contact_rate_limit (5), 6th hits 429
+        for idx in range(5):
+            r_ok = client.post(
+                "/contact",
+                data={"name": f"User {idx}", "email": "u@example.com", "message": f"Feedback {idx}"},
+            )
+            assert r_ok.status_code == 200
+            assert "Thank you for your message" in r_ok.text
+        assert len(delivered) == 5
+
+        r_limit = client.post(
+            "/contact",
+            data={"name": "User 6", "email": "u@example.com", "message": "One too many"},
+        )
+        assert r_limit.status_code == 429
+        assert "Too many messages" in r_limit.text
+        assert len(delivered) == 5
+
 

@@ -1,1 +1,1 @@
-"""GE5Web FastAPI SSR and API package."""
+"""Tigrinya Dictionary FastAPI SSR and API package."""

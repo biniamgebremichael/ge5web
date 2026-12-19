@@ -8,3 +8,6 @@ ui/.firebase/
 api/data/*.db
 api/data/*.db.tmp
 /.idea/
+setup.sh
+setup.ps1
+firebase-sa.json

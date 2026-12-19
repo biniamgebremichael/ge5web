@@ -10,80 +10,220 @@
   
   <link rel="icon" href="/img/favicon.ico" type="image/x-icon" />
   <link rel="shortcut icon" href="/img/favicon.ico" type="image/x-icon" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Abyssinica+SIL&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=c71113ca" />
   
   
 </head>
-<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased" style="font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Ethiopic', sans-serif;">
-  <header class="site-header bg-white border-b border-slate-200">
-  <div class="header-inner max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-    <a class="brand inline-flex items-center gap-2 text-xl font-bold text-slate-900 no-underline" href="/">
-      <img src="/img/logom.png" alt="" class="h-8 w-auto shrink-0" />
-      <span>Tigrinya Dictionary</span>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <div class="w-full bg-gradient-to-br from-primary via-primary-container to-secondary text-on-primary">
+      <header class="site-header w-full border-b border-outline-variant/20 relative">
+  <div class="header-inner max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4 flex items-center justify-between gap-3 sm:gap-x-8">
+    <a class="brand flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0 no-underline" href="/">
+      <img src="/img/logom.png" alt="" class="h-8 sm:h-9 w-auto shrink-0" />
+      <span class="font-headline text-headline-sm sm:text-headline-md text-on-primary">Tigrinya Dictionary</span>
     </a>
-    <nav class="site-nav flex items-center gap-4 flex-wrap text-sm font-medium" aria-label="Primary navigation">
-      <div class="inline-flex items-center gap-1.5">
-        <a href="/" class="text-slate-700 hover:text-blue-600 no-underline">Search</a>
-        <select id="header-dir" aria-label="Dictionary direction" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-slate-50 text-slate-700"
-                onchange="if (window.setDirection) { setDirection(this.value); } else { window.location.href = '/?dir=' + encodeURIComponent(this.value); }">
-          <option value="auto" selected>Auto</option>
-          <option value="en/ti">EN → TI</option>
-          <option value="de/ti">DE → TI</option>
-          <option value="ti/en">TI → EN</option>
-          <option value="ti/de">TI → DE</option>
-        </select>
-      </div>
-      <a href="/about" class="text-slate-700 hover:text-blue-600 no-underline active text-blue-700 font-semibold" aria-current="page">About</a>
-      <a href="/privacy" class="text-slate-700 hover:text-blue-600 no-underline">Privacy</a>
-      <a href="/contact" class="text-slate-700 hover:text-blue-600 no-underline">Contact</a>
+
+    <!-- Desktop navigation flushed right -->
+    <nav class="site-nav hidden sm:flex flex-wrap items-center gap-x-6 gap-y-2 text-on-dark-muted" aria-label="Primary navigation">
+      <select id="header-dir" aria-label="Dictionary direction"
+              onchange="if (window.setDirection) { setDirection(this.value); } else { window.location.href = '/?dir=' + encodeURIComponent(this.value); }"
+              class="rounded border border-outline-variant/40 bg-primary/70 text-on-primary font-mono text-mono-md px-2.5 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-on-primary focus:border-on-primary">
+        <option value="auto" selected>Auto</option>
+        <option value="en/ti">EN → TI</option>
+        <option value="de/ti">DE → TI</option>
+        <option value="ti/en">TI → EN</option>
+        <option value="ti/de">TI → DE</option>
+      </select>
+      <a href="/about" class="hover:text-on-primary no-underline transition-colors duration-state-change active text-on-primary font-semibold" aria-current="page">
+        <span class="font-label text-label-lg">About</span>
+      </a>
+      <a href="/privacy" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-label text-label-lg">Privacy</span>
+      </a>
+      <a href="/contact" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-label text-label-lg">Contact</span>
+      </a>
     </nav>
+
+    <!-- Mobile Hamburger Menu Button -->
+    <button id="mobile-menu-toggle" type="button"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-nav-dropdown"
+            class="sm:hidden inline-flex items-center justify-center w-10 h-10 rounded-md bg-primary text-on-primary border border-outline-variant/40 hover:bg-primary-container transition-colors duration-state-change cursor-pointer shrink-0">
+      <span id="mobile-menu-icon" class="material-symbols-outlined text-headline-md" aria-hidden="true">menu</span>
+    </button>
   </div>
+
+  <!-- Collapsible Mobile Dropdown Menu -->
+  <nav id="mobile-nav-dropdown" hidden aria-label="Mobile navigation"
+       class="sm:hidden px-4 py-3 border-t border-outline-variant/20 bg-primary flex flex-col gap-2">
+    <div class="px-3 py-2 flex items-center justify-between gap-3">
+      <span class="font-label text-label-md text-on-dark-muted">Direction</span>
+      <select id="mobile-header-dir" aria-label="Dictionary direction"
+              onchange="if (window.setDirection) { setDirection(this.value); } else { window.location.href = '/?dir=' + encodeURIComponent(this.value); }"
+              class="rounded border border-outline-variant/40 bg-primary-container text-on-primary font-mono text-mono-md px-2.5 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-on-primary focus:border-on-primary">
+        <option value="auto" selected>Auto</option>
+        <option value="en/ti">EN → TI</option>
+        <option value="de/ti">DE → TI</option>
+        <option value="ti/en">TI → EN</option>
+        <option value="ti/de">TI → DE</option>
+      </select>
+    </div>
+    <a href="/about" class="px-3 py-2 rounded-md no-underline hover:bg-primary-container transition-colors duration-state-change text-on-primary font-semibold" aria-current="page">
+      <span class="font-label text-label-lg">About</span>
+    </a>
+    <a href="/privacy" class="px-3 py-2 rounded-md no-underline hover:bg-primary-container transition-colors duration-state-change text-on-dark-muted hover:text-on-primary">
+      <span class="font-label text-label-lg">Privacy</span>
+    </a>
+    <a href="/contact" class="px-3 py-2 rounded-md no-underline hover:bg-primary-container transition-colors duration-state-change text-on-dark-muted hover:text-on-primary">
+      <span class="font-label text-label-lg">Contact</span>
+    </a>
+  </nav>
 </header>
-  
-  <main class="flex-1 w-full">
-    
-<div class="max-w-4xl mx-auto px-4 py-8">
-  <article class="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 shadow-sm space-y-5">
-    <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">About Tigrinya Dictionary</h1>
-    <p class="text-slate-700 leading-relaxed">
-      Tigrinya Dictionary (GE5Web) is a fast, multi-language WordNet-backed dictionary connecting
-      <strong>English ↔ Tigrinya</strong> and <strong>German (Deutsch) ↔ Tigrinya</strong>. Every lookup groups
-      translations by sense and meaning frequency so learners, translators, and native speakers can quickly
-      distinguish nuances.
-    </p>
+<script>
+  (function () {
+    var btn = document.getElementById("mobile-menu-toggle");
+    var menu = document.getElementById("mobile-nav-dropdown");
+    var icon = document.getElementById("mobile-menu-icon");
+    if (!btn || !menu || !icon) return;
+    btn.addEventListener("click", function () {
+      var isHidden = menu.hasAttribute("hidden");
+      if (isHidden) {
+        menu.removeAttribute("hidden");
+        btn.setAttribute("aria-expanded", "true");
+        icon.textContent = "close";
+      } else {
+        menu.setAttribute("hidden", "");
+        btn.setAttribute("aria-expanded", "false");
+        icon.textContent = "menu";
+      }
+    });
+  })();
+</script>
+      
+    </div>
+    <main class="flex-1 w-full max-w-6xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col gap-3.5 sm:gap-6">
+      
+  <section class="flex flex-col gap-5">
+    <div class="rounded-lg bg-surface-container-lowest border border-outline p-6 sm:p-8">
+      <span class="font-mono text-mono-sm uppercase text-secondary">About Tigrinya Dictionary</span>
+      <h1 class="font-headline text-headline-lg text-primary mt-1">About</h1>
+      <p class="font-body text-body-lg text-on-surface-variant mt-1">Tigrinya translate and the dictionaries</p>
+    </div>
 
-    <section class="space-y-2">
-      <h2 class="text-lg font-semibold text-slate-900">Lexical Sources &amp; Methodology</h2>
-      <ul class="list-disc pl-5 text-slate-700 space-y-1.5">
-        <li><strong>WordNet 3.1:</strong> Provides English synsets, parts of speech, definitions, synonyms, antonyms, and usage frequency rankings.</li>
-        <li><strong>OdeNet (Open German WordNet):</strong> Supplies German lexical synsets aligned with WordNet meanings and German definitions.</li>
-        <li><strong>Tigrinya Lexicon &amp; Morphology:</strong> Combines curated Tigrinya vocabulary, bilingual example sentences, orthographic variant normalization, and verb/noun inflection redirects so inflected or variant queries resolve cleanly to their root entry.</li>
-      </ul>
-    </section>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <article class="rounded-lg bg-surface-container-lowest border border-outline p-6 flex items-start gap-4">
+        <span class="shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-full bg-secondary text-on-secondary" aria-hidden="true">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <h2 class="font-headline text-headline-sm text-primary">Community Built</h2>
+          <p class="font-body text-body-md text-on-surface-variant mt-1 leading-relaxed">
+            Build by community of Tigrinya loving professionals. Suggested and rated by its users.
+          </p>
+        </div>
+      </article>
 
-    <section class="space-y-2">
-      <h2 class="text-lg font-semibold text-slate-900">Usage Tips</h2>
-      <ul class="list-disc pl-5 text-slate-700 space-y-1.5">
-        <li>Leave the language selector on <strong>Auto</strong> to detect Ge'ez script or Latin script automatically.</li>
-        <li>Select <strong>TI → DE</strong> from the dropdown when searching Tigrinya words for German equivalents.</li>
-        <li>Click any translation, synonym (<strong>+</strong>), or antonym (<strong>−</strong>) chip to jump directly to its entry.</li>
-      </ul>
-    </section>
-  </article>
-</div>
+      <article class="rounded-lg bg-surface-container-lowest border border-outline p-6 flex items-start gap-4">
+        <span class="shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-full bg-success-container text-on-success-container border border-success" aria-hidden="true">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <h2 class="font-headline text-headline-sm text-on-success-container">Easy</h2>
+          <p class="font-body text-body-md text-on-surface-variant mt-1 leading-relaxed">
+            Easier to use on desktop and mobile, modern look, convenient suggestion and Tigrinya font support.
+          </p>
+        </div>
+      </article>
 
-  </main>
-  <footer class="site-footer border-t border-slate-200 bg-white mt-12">
-  <div class="max-w-4xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-600">
-    <div>&copy; 2026 Tigrinya Dictionary (GE5Web). WordNet 3.1, OdeNet &amp; Tigrinya Lexicon.</div>
-    <div class="flex items-center gap-4">
-      <a href="/" class="text-slate-600 hover:text-blue-600 no-underline">Search</a>
-      <a href="/about" class="text-slate-600 hover:text-blue-600 no-underline">About</a>
-      <a href="/privacy" class="text-slate-600 hover:text-blue-600 no-underline">Privacy</a>
-      <a href="/contact" class="text-slate-600 hover:text-blue-600 no-underline">Contact</a>
+      <article class="rounded-lg bg-surface-container-lowest border border-outline p-6 flex items-start gap-4">
+        <span class="shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-full bg-secondary-container text-on-secondary-container border border-outline" aria-hidden="true">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+          </svg>
+        </span>
+        <div class="min-w-0 flex-1 flex flex-col gap-3">
+          <div>
+            <h2 class="font-headline text-headline-sm text-primary">Free</h2>
+            <p class="font-body text-body-md text-on-surface-variant mt-1 leading-relaxed">
+              Free service. supported by volunteers and donations. Please donate if you can to help the continuity of this free service.
+            </p>
+          </div>
+          <div class="pt-3 border-t border-outline">
+            <a href="https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=EUKELE6WUFUZA&amp;source=url"
+               target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center justify-center px-5 py-2.5 rounded-md bg-surface-container-low hover:bg-secondary-container border border-outline font-label text-label-lg text-primary no-underline transition-colors duration-state-change">
+              Donate
+            </a>
+          </div>
+        </div>
+      </article>
+
+      <article class="rounded-lg bg-surface-container-lowest border border-outline p-6 flex items-start gap-4">
+        <span class="shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-full bg-amber-100 text-amber-800 border border-amber-300" aria-hidden="true">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+          </svg>
+        </span>
+        <div class="min-w-0 flex-1">
+          <h2 class="font-headline text-headline-sm text-amber-700">Comprehensive</h2>
+          <p class="font-body text-body-md text-on-surface-variant mt-1 leading-relaxed">
+            The dictionary grows in quality. It is making positive impact the life of Tigrinya speakers worldwide. students, families teaching Tigrinya to their kids, refugee organizations, foster homes
+          </p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-outline text-center">
+            <div>
+              <span class="block text-2xl font-extrabold text-amber-700">8+</span>
+              <span class="block font-body text-label-md text-on-surface-variant mt-0.5">years of work</span>
+            </div>
+            <div>
+              <span class="block text-2xl font-extrabold text-amber-700">60K+</span>
+              <span class="block font-body text-label-md text-on-surface-variant mt-0.5">tigrinya words</span>
+            </div>
+            <div>
+              <span class="block text-2xl font-extrabold text-amber-700">8</span>
+              <span class="block font-body text-label-md text-on-surface-variant mt-0.5">languages</span>
+            </div>
+            <div>
+              <span class="block text-2xl font-extrabold text-amber-700">80K+</span>
+              <span class="block font-body text-label-md text-on-surface-variant mt-0.5">users/month</span>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+    </main>
+    <footer id="footer" class="site-footer w-full bg-primary text-on-dark-muted border-t border-outline-variant/20">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 text-center sm:text-left">
+    <span class="font-mono text-mono-sm uppercase">&copy; 2026 TIGRINYA DICTIONARY</span>
+    <div class="flex items-center gap-4 sm:gap-5">
+      <a href="/" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-mono text-mono-sm">Search</span>
+      </a>
+      <a href="/about" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-mono text-mono-sm">About</span>
+      </a>
+      <a href="/privacy" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-mono text-mono-sm">Privacy</span>
+      </a>
+      <a href="/contact" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-mono text-mono-sm">Contact</span>
+      </a>
     </div>
   </div>
 </footer>
+  </div>
   
 </body>
 </html>

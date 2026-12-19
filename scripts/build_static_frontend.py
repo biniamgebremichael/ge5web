@@ -3,7 +3,7 @@ using the exact same Jinja2 templates and CSS as the FastAPI SSR backend.
 """
 from __future__ import annotations
 
-import shutil
+import hashlib
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -27,8 +27,11 @@ def build_static_frontend(
     if index_html.exists():
         index_html.unlink()
 
+    css_version = ""
     if css_src.exists():
-        shutil.copyfile(css_src, out_dir / "styles.css")
+        css_bytes = css_src.read_bytes()
+        css_version = hashlib.sha256(css_bytes).hexdigest()[:8]
+        (out_dir / "styles.css").write_bytes(css_bytes)
 
     env = Environment(
         loader=FileSystemLoader(str(templates_dir)),
@@ -51,6 +54,7 @@ def build_static_frontend(
                 "recaptcha_site_key": None,
                 "query": "",
                 "autofocus_search": False,
+                "css_version": css_version,
             },
         ),
         (
@@ -68,6 +72,7 @@ def build_static_frontend(
                 "recaptcha_site_key": None,
                 "query": "",
                 "autofocus_search": False,
+                "css_version": css_version,
             },
         ),
     ]

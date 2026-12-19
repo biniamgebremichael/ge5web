@@ -47,6 +47,16 @@ class Settings:
     # Optional GCS SQLite bundle URI (e.g. gs://geezexperience/web_db/dictionary.db)
     gcs_db_uri: Optional[str] = None
 
+    # Contact Form / Google SMTP
+    contact_to_email: str = "biniamg@gmail.com"
+    contact_from_email: str = ""
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 465
+    smtp_user: Optional[str] = None
+    smtp_password: Optional[str] = None
+    contact_rate_limit: int = 5
+    contact_rate_window_seconds: int = 3600
+
 
 def get_settings() -> Settings:
     """Build settings from environment variables."""
@@ -71,4 +81,12 @@ def get_settings() -> Settings:
         abuser_log_interval_seconds=int(os.getenv("ABUSER_LOG_INTERVAL_SECONDS", "600")),
         adsense_client_id=os.getenv("ADSENSE_CLIENT_ID", "ca-pub-5886573145006031"),
         adsense_slot_id=os.getenv("ADSENSE_SLOT_ID", "9444906304"),
+        contact_to_email=(os.getenv("CONTACT_TO_EMAIL") or "biniamg@gmail.com").strip(),
+        contact_from_email=(os.getenv("CONTACT_FROM_EMAIL") or "").strip(),
+        smtp_host=(os.getenv("SMTP_HOST") or "smtp.gmail.com").strip(),
+        smtp_port=int(os.getenv("SMTP_PORT", "465")),
+        smtp_user=(os.getenv("SMTP_USER") or "").strip() or None,
+        smtp_password=(os.getenv("SMTP_PASSWORD") or "").strip() or None,
+        contact_rate_limit=int(os.getenv("CONTACT_RATE_LIMIT", "5")),
+        contact_rate_window_seconds=int(os.getenv("CONTACT_RATE_WINDOW_SECONDS", "3600")),
     )

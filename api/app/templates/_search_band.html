@@ -1,28 +1,37 @@
-<section class="w-full bg-slate-900 text-white py-4 sm:py-5 border-b border-slate-800" aria-label="Dictionary search">
-  <div class="max-w-4xl mx-auto px-4">
-    <form method="GET" action="/" id="search-form" class="flex flex-col sm:flex-row gap-2">
-      <select id="search-dir" name="dir" aria-label="Dictionary direction"
+<section aria-label="Dictionary search" class="w-full">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 {% if query %}py-3 sm:py-8{% else %}py-6 sm:py-8{% endif %} flex flex-col gap-5">
+    <h1 class="{% if query %}hidden sm:block {% endif %}text-balance">
+      <span class="font-headline text-display-lg-mobile sm:text-display-lg text-on-primary">Tigrinya</span>
+      <span class="font-serif italic text-serif-display-mobile sm:text-serif-display text-on-primary ml-1.5">dictionary, thesaurus and translation.</span>
+    </h1>
+
+    <form id="search-form" method="GET" action="/" role="search"
+          class="w-full max-w-4xl flex items-center gap-2 sm:gap-3">
+      <select id="search-dir" name="dir" aria-label="Language pair"
               onchange="if (window.setDirection) { setDirection(this.value); }"
-              class="bg-white text-slate-900 rounded-md px-3 py-2.5 sm:w-44 text-sm font-medium border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
-        <option value="auto"{% if current_dir == 'auto' or not current_dir %} selected{% endif %}>Auto (EN / DE / TI)</option>
-        <option value="en/ti"{% if current_dir == 'en/ti' %} selected{% endif %}>English → ትግርኛ</option>
-        <option value="de/ti"{% if current_dir == 'de/ti' %} selected{% endif %}>Deutsch → ትግርኛ</option>
-        <option value="ti/en"{% if current_dir == 'ti/en' %} selected{% endif %}>ትግርኛ → English</option>
-        <option value="ti/de"{% if current_dir == 'ti/de' %} selected{% endif %}>ትግርኛ → Deutsch</option>
+              class="h-10 sm:h-11 rounded-md border border-outline bg-surface-container-lowest text-on-surface font-mono sm:font-body text-mono-md sm:text-body-lg pl-2.5 pr-7 sm:px-4 py-0 sm:py-2.5 shrink-0 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary">
+        <option value="auto"{% if current_dir == 'auto' or not current_dir %} selected{% endif %}>Auto</option>
+        <option value="en/ti"{% if current_dir == 'en/ti' %} selected{% endif %}>EN → TI</option>
+        <option value="de/ti"{% if current_dir == 'de/ti' %} selected{% endif %}>DE → TI</option>
+        <option value="ti/en"{% if current_dir == 'ti/en' %} selected{% endif %}>TI → EN</option>
+        <option value="ti/de"{% if current_dir == 'ti/de' %} selected{% endif %}>TI → DE</option>
       </select>
-      <div class="relative flex-1">
-        <input id="search-q" name="q" type="text" maxlength="80" autocomplete="off"
+
+      <div class="relative flex-1 min-w-0">
+        <input id="search-q" name="q" type="search" maxlength="80" autocomplete="off"
                value="{{ query or '' }}"
                placeholder="Search English, Deutsch, or ትግርኛ..."
-               aria-label="Search word"
+               aria-label="Search word or phrase"
                {% if autofocus_search %}autofocus{% endif %}
-               class="w-full bg-white text-slate-900 placeholder-slate-400 rounded-md px-3 py-2.5 text-base border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+               class="w-full h-10 sm:h-11 rounded-md border border-outline bg-surface-container-lowest px-3 sm:px-4 font-body text-body-lg text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" />
         <ul id="suggest-list" role="listbox" aria-label="Search suggestions"
-            class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-white text-slate-900 shadow-lg border border-slate-200 rounded-md overflow-hidden divide-y divide-slate-100 max-h-80 overflow-y-auto"></ul>
+            class="hidden absolute left-0 right-0 top-full mt-2 z-30 bg-surface-container-lowest text-on-surface shadow-xl border border-outline rounded-md overflow-hidden divide-y divide-outline max-h-80 overflow-y-auto"></ul>
       </div>
-      <button type="submit"
-              class="bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-md px-5 py-2.5 text-sm cursor-pointer transition-colors shrink-0">
-        Search
+
+      <button type="submit" aria-label="Search"
+              class="inline-flex items-center justify-center gap-2 w-10 h-10 sm:w-auto sm:h-11 sm:px-6 sm:py-2.5 rounded-md bg-secondary text-on-secondary border border-outline-variant/30 hover:bg-primary transition-colors duration-state-change cursor-pointer shrink-0">
+        <span class="material-symbols-outlined text-headline-md sm:text-body-lg" aria-hidden="true">search</span>
+        <span class="hidden sm:inline font-label text-label-lg">Search</span>
       </button>
     </form>
   </div>
@@ -30,12 +39,14 @@
 <script>
   (function () {
     var headerDir = document.getElementById("header-dir");
+    var mobileHeaderDir = document.getElementById("mobile-header-dir");
     var searchDir = document.getElementById("search-dir");
     var input = document.getElementById("search-q");
     var list = document.getElementById("suggest-list");
 
     window.setDirection = function (val) {
       if (headerDir && headerDir.value !== val) headerDir.value = val;
+      if (mobileHeaderDir && mobileHeaderDir.value !== val) mobileHeaderDir.value = val;
       if (searchDir && searchDir.value !== val) searchDir.value = val;
       if (input && input.value.trim().length > 0) fetchSuggestions();
     };
@@ -65,15 +76,15 @@
         hideList();
         return;
       }
-      items.forEach(function (item, idx) {
+      items.forEach(function (item) {
         var li = document.createElement("li");
         li.setAttribute("role", "option");
-        li.className = "px-3 py-2 cursor-pointer hover:bg-slate-100 flex items-center justify-between gap-2 text-sm";
+        li.className = "px-4 py-2.5 cursor-pointer hover:bg-surface-container flex items-center justify-between gap-2 text-body-md transition-colors duration-state-change";
         var left = document.createElement("span");
-        left.className = "font-medium text-slate-900";
+        left.className = "font-label text-label-lg text-on-surface";
         left.textContent = item.word + (item.targetWord ? " → " + item.targetWord : "");
         var badge = document.createElement("span");
-        badge.className = "text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium shrink-0";
+        badge.className = "font-mono text-mono-sm px-2 py-0.5 rounded bg-surface border border-outline text-on-surface-variant shrink-0";
         badge.textContent = item.badge;
         li.appendChild(left);
         li.appendChild(badge);
@@ -90,9 +101,9 @@
       var children = list.children;
       for (var i = 0; i < children.length; i++) {
         if (i === activeIdx) {
-          children[i].classList.add("bg-blue-50");
+          children[i].classList.add("bg-surface-container");
         } else {
-          children[i].classList.remove("bg-blue-50");
+          children[i].classList.remove("bg-surface-container");
         }
       }
     }

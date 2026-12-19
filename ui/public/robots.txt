@@ -22,5 +22,11 @@ Disallow: /
 User-agent: AhrefsSiteAudit
 Disallow: /
 
+User-agent: meta-externalagent
+Disallow: /
+
+User-agent: meta-externalads
+Disallow: /
+
 User-agent: *
 Disallow: /

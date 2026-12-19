@@ -811,7 +811,7 @@ def build_bundle(source_path: Path, out_path: Path) -> Dict[str, int]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compile thinned dictionary.db bundle for ge5web.")
+    parser = argparse.ArgumentParser(description="Compile thinned dictionary.db bundle for Tigrinya Dictionary.")
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE_PATH)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH)
     args = parser.parse_args()

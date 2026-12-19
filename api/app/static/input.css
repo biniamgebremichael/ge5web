@@ -2,7 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+.abyssinica-sil-regular {
+  font-family: "Abyssinica SIL", serif;
+  font-weight: 400;
+  font-style: normal;
+}
+
+.material-symbols-outlined,
+.material-symbols-rounded,
+.material-symbols-sharp,
+.material-icons {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: "Plus Jakarta Sans", "Abyssinica SIL", sans-serif;
+}
+
 .site-nav a.active {
-  color: #1d4ed8;
+  color: #ffffff;
   font-weight: 600;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+ins.adsbygoogle[data-ad-status="unfilled"] {
+  display: none !important;
+}
+
+.ad-slot:has(> ins.adsbygoogle[data-ad-status="unfilled"]) {
+  display: none;
 }

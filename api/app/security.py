@@ -25,8 +25,6 @@ logger = logging.getLogger("geez.security")
 SESSION_COOKIE_NAME = "__session"
 LEGACY_SESSION_COOKIE_NAME = "geez_sid"
 
-_GOOGLE_CRAWLER_UAS = ("googlebot", "mediapartners-google", "adsbot-google", "google-inspectiontool")
-
 _BLOCKED_BOT_UAS = (
     "ahrefsbot",
     "ahrefssiteaudit",
@@ -40,6 +38,8 @@ _BLOCKED_BOT_UAS = (
     "petalbot",
     "gptbot",
     "ccbot",
+    "meta-externalagent",
+    "meta-externalads",
     "scrapy",
     "python-requests",
     "python-urllib",
@@ -78,6 +78,13 @@ def ip_bucket_key(ip: str) -> str:
 
 def verify_google_dns_sync(ip: str) -> bool:
     """Verify reverse+forward DNS confirms IP belongs to Googlebot/Google."""
+    try:
+        addr = ipaddress.ip_address(ip)
+        if addr.is_loopback or addr.is_link_local or addr.is_unspecified:
+            return False
+    except ValueError:
+        return False
+
     try:
         hostname, _aliases, _ = socket.gethostbyaddr(ip)
     except OSError:
@@ -121,6 +128,7 @@ class SecurityManager:
 
         self._google_dns_cache: "OrderedDict[str, Tuple[bool, float]]" = OrderedDict()
         self._ip_windows: "OrderedDict[str, Deque[float]]" = OrderedDict()
+        self._contact_windows: "OrderedDict[str, Deque[float]]" = OrderedDict()
         self._abusers: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
         self._max_tracked_ips = 5000
         self._max_abusers = 2000
@@ -183,12 +191,8 @@ class SecurityManager:
         ).hexdigest()[:32]
         return hmac.compare_digest(sig, expected_sig)
 
-    async def is_verified_googlebot(self, client_ip: str, user_agent: str) -> bool:
-        """Check UA and cached reverse+forward DNS for Googlebot / Mediapartners-Google."""
-        ua_lower = user_agent.lower()
-        if not any(bot in ua_lower for bot in _GOOGLE_CRAWLER_UAS):
-            return False
-
+    async def is_verified_googlebot(self, client_ip: str, user_agent: str = "") -> bool:
+        """Check cached reverse+forward DNS for *.googlebot.com or *.google.com regardless of UA."""
         now = self._now()
         cached = self._google_dns_cache.get(client_ip)
         if cached is not None:
@@ -200,7 +204,7 @@ class SecurityManager:
 
         loop = asyncio.get_running_loop()
         is_valid = await loop.run_in_executor(None, self._dns_verifier, client_ip)
-        ttl = 86400.0 if is_valid else 3600.0
+        ttl = 86400.0 if is_valid else 60.0
         self._google_dns_cache[client_ip] = (is_valid, now + ttl)
         while len(self._google_dns_cache) > 2000:
             self._google_dns_cache.popitem(last=False)
@@ -211,24 +215,47 @@ class SecurityManager:
         ua_lower = user_agent.lower()
         return any(bot in ua_lower for bot in _BLOCKED_BOT_UAS)
 
-    def _record_ip_hit(self, client_ip: str, now: float) -> int:
-        window = self._settings.rate_window_seconds
-        dq = self._ip_windows.get(client_ip)
+    def _record_window_hit(
+        self,
+        store: "OrderedDict[str, Deque[float]]",
+        client_ip: str,
+        now: float,
+        window: int,
+    ) -> int:
+        dq = store.get(client_ip)
         if dq is None:
             dq = deque()
-            self._ip_windows[client_ip] = dq
+            store[client_ip] = dq
         else:
-            self._ip_windows.move_to_end(client_ip)
+            store.move_to_end(client_ip)
 
         cutoff = now - window
         while dq and dq[0] <= cutoff:
             dq.popleft()
         dq.append(now)
 
-        while len(self._ip_windows) > self._max_tracked_ips:
-            self._ip_windows.popitem(last=False)
+        while len(store) > self._max_tracked_ips:
+            store.popitem(last=False)
 
         return len(dq)
+
+    def _record_ip_hit(self, client_ip: str, now: float) -> int:
+        return self._record_window_hit(
+            self._ip_windows,
+            client_ip,
+            now,
+            self._settings.rate_window_seconds,
+        )
+
+    def check_contact_rate_limit(self, client_ip: str) -> bool:
+        """Return True if this IP is within the hourly contact-form submission budget."""
+        hits = self._record_window_hit(
+            self._contact_windows,
+            client_ip,
+            self._now(),
+            self._settings.contact_rate_window_seconds,
+        )
+        return hits <= self._settings.contact_rate_limit
 
     def _record_abuser(self, client_ip: str, user_agent: str, reason: str, count: int) -> None:
         now = self._now()
@@ -291,23 +318,14 @@ class SecurityManager:
                 status_code=410,
             )
 
-        if await self.is_verified_googlebot(client_ip, user_agent):
-            return AccessDecision(
-                allowed=True,
-                reason="verified_googlebot",
-                is_googlebot=True,
-                status_code=200,
-            )
-
-        now = self._now()
-        hits = self._record_ip_hit(client_ip, now)
-
         cookie_token = request.cookies.get(SESSION_COOKIE_NAME) or request.cookies.get(
             LEGACY_SESSION_COOKIE_NAME
         )
         has_session = self.verify_session_cookie(cookie_token, client_ip)
 
         if has_session:
+            now = self._now()
+            hits = self._record_ip_hit(client_ip, now)
             limit = self._settings.verified_limit_per_window
             if hits > limit:
                 self._record_abuser(client_ip, user_agent, "verified_rate_limit", hits)
@@ -325,6 +343,17 @@ class SecurityManager:
                 status_code=200,
                 remaining=max(0, limit - hits),
             )
+
+        if await self.is_verified_googlebot(client_ip, user_agent):
+            return AccessDecision(
+                allowed=True,
+                reason="verified_googlebot",
+                is_googlebot=True,
+                status_code=200,
+            )
+
+        now = self._now()
+        hits = self._record_ip_hit(client_ip, now)
 
         unverified_limit = self._settings.unverified_limit_per_window
         if hits > unverified_limit:

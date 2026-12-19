@@ -10,19 +10,27 @@
   {% endif %}
   <link rel="icon" href="/img/favicon.ico" type="image/x-icon" />
   <link rel="shortcut icon" href="/img/favicon.ico" type="image/x-icon" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Abyssinica+SIL&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css{% if css_version %}?v={{ css_version }}{% endif %}" />
   {% if include_ads and adsense_client_id %}
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ adsense_client_id }}" crossorigin="anonymous"></script>
   {% endif %}
   {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased" style="font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Ethiopic', sans-serif;">
-  {% include "_header.html" %}
-  {% block search_band %}{% endblock %}
-  <main class="flex-1 w-full">
-    {% block content %}{% endblock %}
-  </main>
-  {% include "_footer.html" %}
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <div class="w-full bg-gradient-to-br from-primary via-primary-container to-secondary text-on-primary">
+      {% include "_header.html" %}
+      {% block search_band %}{% endblock %}
+    </div>
+    <main class="flex-1 w-full max-w-6xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col gap-3.5 sm:gap-6">
+      {% block content %}{% endblock %}
+    </main>
+    {% include "_footer.html" %}
+  </div>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

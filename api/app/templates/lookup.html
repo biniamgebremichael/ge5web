@@ -5,40 +5,44 @@
 {% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 mt-6 mb-10">
   {% if result.redirectedFrom %}
-  <div class="mb-4 rounded-md bg-blue-50 border border-blue-200 px-4 py-2.5 text-sm text-blue-900">
-    Showing canonical entry <strong>{{ result.redirectedFrom.targetWord }}</strong> for
-    <em>{{ result.redirectedFrom.fromQuery }}</em>
-    <span class="text-xs text-blue-700 ml-1">({{ result.redirectedFrom.kind }})</span>.
+  <div class="rounded-md bg-secondary-container border border-outline px-4 py-3 text-body-md text-primary flex items-center gap-2">
+    <span class="font-mono text-mono-sm uppercase px-2 py-0.5 rounded bg-surface-container-lowest border border-outline text-secondary">Redirect</span>
+    <span>
+      Showing canonical entry <strong>{{ result.redirectedFrom.targetWord }}</strong> for
+      <em>{{ result.redirectedFrom.fromQuery }}</em>
+      <span class="font-mono text-mono-sm text-on-surface-variant ml-1">({{ result.redirectedFrom.kind }})</span>
+    </span>
   </div>
   {% endif %}
 
   {% if result.alsoIn %}
-  <div class="mb-4 flex flex-wrap items-center gap-2 text-sm">
+  <div class="flex flex-wrap items-center gap-2 text-body-md">
     {% for link in result.alsoIn %}
-    <a href="{{ link.href }}" class="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-3 py-1.5 text-amber-900 hover:bg-amber-100 no-underline font-medium">
-      {{ link.label }}: <span class="underline">{{ result.canonicalWord }}</span> →
+    <a href="{{ link.href }}" class="inline-flex items-center gap-1.5 rounded-full bg-surface-container-lowest border border-outline px-3.5 py-1.5 text-primary hover:bg-surface-container no-underline font-label text-label-lg transition-colors duration-state-change">
+      <span>{{ link.label }}:</span>
+      <span class="underline text-secondary">{{ result.canonicalWord }}</span>
+      <span aria-hidden="true">→</span>
     </a>
     {% endfor %}
   </div>
   {% endif %}
 
   {% if not result.found %}
-  <div class="bg-white border border-slate-200 rounded-lg p-6">
-    <h1 class="text-2xl font-bold text-slate-900 mb-2">Word not found: "{{ result.query }}"</h1>
-    <p class="text-slate-600 mb-4">
-      No dictionary entry matched <strong>{{ result.query }}</strong> in {{ result.pairLabel }}.
+  <div class="rounded-lg bg-surface-container-lowest border border-outline p-6 sm:p-8 flex flex-col gap-4">
+    <h2 class="font-headline text-headline-lg text-primary">Word not found: "{{ result.query }}"</h2>
+    <p class="font-body text-body-lg text-on-surface-variant">
+      No dictionary entry matched <strong class="text-on-surface">{{ result.query }}</strong> in {{ result.pairLabel }}.
     </p>
     {% if result.suggestions %}
-    <div>
-      <h2 class="text-sm font-semibold text-slate-700 mb-2">Did you mean:</h2>
+    <div class="pt-4 border-t border-outline">
+      <h3 class="font-mono text-mono-sm uppercase text-secondary mb-3">Did you mean</h3>
       <div class="flex flex-wrap gap-2">
         {% for s in result.suggestions %}
         <a href="/{{ s.targetDir }}/{{ (s.targetWord or s.word) | urlencode }}"
-           class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-full px-3 py-1 text-sm text-slate-800 no-underline">
+           class="inline-flex items-center gap-2 bg-secondary-container hover:bg-outline border border-outline rounded px-3 py-1.5 font-label text-label-lg text-on-secondary-container no-underline transition-colors duration-state-change">
           <span>{{ s.word }}</span>
-          <span class="text-xs text-slate-500">{{ s.badge }}</span>
+          <span class="font-mono text-mono-sm text-on-surface-variant">{{ s.badge }}</span>
         </a>
         {% endfor %}
       </div>
@@ -46,140 +50,201 @@
     {% endif %}
   </div>
   {% else %}
-  <div class="flex items-center justify-between gap-4 pb-3 border-b border-slate-200">
-    <div class="flex items-center gap-3 flex-wrap">
-      <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">{{ result.canonicalWord }}</h1>
+  <!-- Headword Row -->
+  <div class="px-1 sm:px-0 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+    <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 min-w-0">
+      <h2 id="entry-headword" class="font-headline text-headline-lg text-on-surface">{{ result.canonicalWord }}</h2>
       {% if result.transliteration %}
-      <span class="text-sm text-slate-500 font-normal">[{{ result.transliteration }}]</span>
+      <span class="font-mono text-mono-md bg-surface-container-lowest border border-outline text-on-surface-variant px-2.5 py-0.5 rounded-full">[{{ result.transliteration }}]</span>
       {% endif %}
       {% if result.audioUrl %}
-      <button type="button"
+      <button id="listen-btn" type="button"
               aria-label="Play pronunciation for {{ result.canonicalWord }}"
               data-audio="{{ result.audioUrl }}"
               onclick="if (window._playWordAudio) { window._playWordAudio(this.getAttribute('data-audio')); }"
-              class="inline-flex items-center gap-1 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1 text-xs font-medium cursor-pointer transition-colors">
-        <span aria-hidden="true">▶</span> Listen
+              class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-container-lowest border border-outline text-black hover:bg-surface-container cursor-pointer transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-2xl text-black" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">volume_up</span>
       </button>
       {% endif %}
     </div>
-    <span class="hidden sm:inline-flex items-center rounded-full bg-slate-200 text-slate-700 px-3 py-1 text-xs font-semibold shrink-0">
-      {{ result.pairLabel }}
-    </span>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="inline-flex sm:hidden items-center gap-1.5 shrink-0" role="group" aria-label="Font size controls">
+        <button id="font-inc-btn" type="button" aria-label="Increase font size"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-surface-container-lowest border border-outline text-on-surface hover:bg-surface-container cursor-pointer transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">add</span>
+        </button>
+        <button id="font-dec-btn" type="button" aria-label="Decrease font size"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-surface-container-lowest border border-outline text-on-surface hover:bg-surface-container cursor-pointer transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">remove</span>
+        </button>
+      </div>
+
+      <p class="hidden sm:block font-mono text-mono-sm uppercase text-on-surface-variant tabular-nums">
+        <span id="entry-lang-pair">{{ result.pairLabel }}</span>
+        <span aria-hidden="true"> · </span>
+        <span id="entry-sense-count">{{ result.shownSenses }} OF {{ result.totalSenses }} SENSES</span>
+      </p>
+    </div>
   </div>
 
-  <div class="mt-4 space-y-4">
-    {% for sense in result.senses %}
-    <article id="sense-{{ sense.index }}"
-             class="sense-card scroll-mt-4 rounded-lg p-4 sm:p-5 {% if sense.index is odd %}bg-slate-100 border border-slate-200{% else %}bg-slate-50 border border-slate-200/80{% endif %}">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex-1 min-w-0">
-          {% if sense.primaryDef %}
-          <h3 class="text-base font-semibold text-slate-900 leading-snug">{{ sense.primaryDef }}</h3>
-          {% endif %}
-          {% if sense.secondaryDef %}
-          <p class="text-sm text-slate-700 mt-1 leading-snug">{{ sense.secondaryDef }}</p>
-          {% endif %}
-          {% if sense.bridgeDef %}
-          <p class="text-xs text-slate-500 mt-1 italic">{{ sense.bridgeDef }}</p>
-          {% endif %}
+  <!-- 2-Column Content Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-6 items-start">
+    <!-- Left: Dictionary Sense Cards -->
+    <section id="sense-cards-container" aria-label="Word senses" class="lg:col-span-2 flex flex-col gap-3.5 sm:gap-5">
+      {% for sense in result.senses %}
+      <article id="sense-{{ sense.index }}"
+               class="sense-card scroll-mt-4 rounded-lg bg-surface-container-lowest border border-outline px-3 py-4 sm:p-6 flex flex-col gap-3.5 sm:gap-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex flex-col gap-1 min-w-0">
+            {% if sense.primaryDef %}
+            <h3 class="font-headline text-headline-sm sm:text-headline-md text-primary text-balance">
+              {{ sense.primaryDef }}
+            </h3>
+            {% endif %}
+            {% if sense.secondaryDef %}
+            <p class="font-body text-body-md sm:text-body-lg text-on-surface-variant">
+              {{ sense.secondaryDef }}
+            </p>
+            {% endif %}
+          </div>
+          <span class="font-mono text-mono-sm uppercase px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container shrink-0">{{ sense.pos }}</span>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <span class="px-2.5 py-0.5 text-xs font-semibold uppercase rounded-full bg-slate-200 text-slate-700">{{ sense.pos }}</span>
-          <a href="#sense-{{ sense.index }}" class="text-xs text-slate-400 hover:text-slate-600 no-underline">#{{ sense.index }}</a>
-        </div>
-      </div>
 
-      {% if sense.translations %}
-      <div class="mt-3 flex flex-wrap gap-2">
-        {% for tr in sense.translations %}
-        <a href="{{ tr.href }}"
-           class="inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:border-blue-500 rounded-full px-3 py-1 text-sm font-medium text-slate-900 no-underline transition-colors">
-          <span>{{ tr.word }}</span>
-          {% if tr.transliteration %}
-          <span class="text-xs text-slate-400 font-normal">{{ tr.transliteration }}</span>
-          {% endif %}
-        </a>
-        {% endfor %}
-      </div>
-      {% endif %}
-
-      {% if sense.srcSynonyms %}
-      <div class="mt-3 flex items-start gap-2 text-sm">
-        <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-emerald-100 text-emerald-700 font-bold text-xs shrink-0 mt-0.5" aria-label="Synonyms">+</span>
-        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          {% for syn in sense.srcSynonyms %}
-          <a href="{{ syn.href }}" class="text-slate-700 hover:text-blue-600 no-underline">{{ syn.word }}</a>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-
-      {% if sense.enSynonyms %}
-      <div class="mt-2 flex items-start gap-2 text-sm">
-        <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-emerald-100 text-emerald-700 font-bold text-xs shrink-0 mt-0.5" aria-label="English synonyms">+</span>
-        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          {% for syn in sense.enSynonyms %}
-          <a href="{{ syn.href }}" class="text-slate-700 hover:text-blue-600 no-underline">{{ syn.word }}</a>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-
-      {% if sense.examples %}
-      <div class="mt-3 border-l-2 border-slate-300 pl-3 space-y-1.5 text-sm">
-        {% for ex in sense.examples %}
-        <div class="leading-snug">
-          <span class="text-slate-800">{% for part in ex.sentenceParts %}{% if part.hl %}<span class="underline decoration-2 underline-offset-2 font-medium">{{ part.text }}</span>{% else %}{{ part.text }}{% endif %}{% endfor %}</span>
-          {% if ex.tiSentence %}
-          <span class="text-slate-400 mx-1">/</span>
-          <span class="text-slate-700">{% for part in ex.tiSentenceParts %}{% if part.hl %}<span class="underline decoration-2 underline-offset-2 font-medium">{{ part.text }}</span>{% else %}{{ part.text }}{% endif %}{% endfor %}</span>
-          {% endif %}
-          {% if ex.flag %}
-          <span class="ml-1.5 inline-block rounded px-1.5 py-0.2 text-[11px] font-medium bg-amber-100 text-amber-800">{{ ex.flag }}</span>
-          {% endif %}
-        </div>
-        {% endfor %}
-      </div>
-      {% endif %}
-
-      {% if sense.antonyms %}
-      <div class="mt-3 flex items-start gap-2 text-sm">
-        <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-rose-100 text-rose-700 font-bold text-xs shrink-0 mt-0.5" title="Antonyms" aria-label="Antonyms">−</span>
-        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          {% for ant in sense.antonyms %}
-          <a href="{{ ant.href }}" class="text-slate-700 hover:text-blue-600 no-underline">
-            <span>{{ ant.word }}</span>
-            <span class="text-[11px] text-slate-400 uppercase">{{ ant.langBadge }}</span>
+        {% if sense.translations %}
+        <div class="flex flex-wrap gap-2">
+          {% for tr in sense.translations %}
+          <a href="{{ tr.href }}"
+             class="inline-flex items-center gap-2 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded bg-secondary-container text-on-secondary-container border border-outline hover:bg-outline no-underline transition-colors duration-state-change">
+            <span class="font-label text-label-lg">{{ tr.word }}</span>
+            {% if tr.transliteration %}
+            <span class="font-mono text-mono-md text-on-surface-variant">{{ tr.transliteration }}</span>
+            {% endif %}
           </a>
           {% endfor %}
         </div>
+        {% endif %}
+
+        {% if sense.srcSynonyms or sense.enSynonyms %}
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
+          {% for syn_group in ((sense.srcSynonyms, "Synonyms"), (sense.enSynonyms, "English synonyms")) %}
+          {% set group_items, group_label = syn_group %}
+          {% if group_items %}
+          <span role="status" aria-label="{{ group_label }}" class="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full bg-success-container text-on-success-container font-mono text-mono-sm{% if not loop.first and sense.srcSynonyms %} ml-1.5{% endif %}">+</span>
+          {% for syn in group_items %}
+          <a href="{{ syn.href }}" class="font-body text-body-md text-on-surface-variant hover:text-secondary no-underline transition-colors duration-state-change">{{ syn.word }}</a>
+          {% endfor %}
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if sense.examples %}
+        <div class="rounded-md bg-surface-container-low border border-outline p-3 sm:p-4 flex flex-col gap-2">
+          <span class="font-mono text-mono-sm uppercase text-on-surface-variant">{% if sense.examples|length == 1 %}EXAMPLE{% else %}EXAMPLES{% endif %}</span>
+          {% for ex in sense.examples %}
+          <p class="text-pretty">
+            <span class="font-serif italic text-serif-quote text-on-surface">"{% for part in ex.sentenceParts %}{% if part.hl %}<span class="underline text-secondary">{{ part.text }}</span>{% else %}{{ part.text }}{% endif %}{% endfor %}"</span>
+            {% if ex.tiSentence %}
+            <span class="font-body text-body-md text-on-surface-variant ml-1 sm:ml-1.5">/ {% for part in ex.tiSentenceParts %}{% if part.hl %}<span class="underline text-secondary font-medium">{{ part.text }}</span>{% else %}{{ part.text }}{% endif %}{% endfor %}</span>
+            {% endif %}
+            {% if ex.flag %}
+            <span class="ml-1.5 inline-block rounded px-1.5 py-0.5 font-mono text-mono-sm uppercase bg-secondary-container text-on-secondary-container">{{ ex.flag }}</span>
+            {% endif %}
+          </p>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if sense.destAntonyms or sense.srcAntonyms %}
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-2 sm:pt-1 border-t border-outline min-w-0">
+          {% for ant_group in (sense.destAntonyms, sense.srcAntonyms) %}
+          {% if ant_group %}
+          <span role="status" aria-label="Antonyms" class="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full bg-error-container text-on-error-container font-mono text-mono-sm{% if not loop.first and sense.destAntonyms %} ml-1.5{% endif %}">−</span>
+          {% for ant in ant_group %}
+          <a href="{{ ant.href }}" class="font-body text-body-md text-on-surface-variant hover:text-secondary no-underline transition-colors duration-state-change">{{ ant.word }}</a>
+          {% endfor %}
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+      </article>
+
+      {% if include_ads and adsense_client_id and adsense_slot_id and ((result.senses|length == 1 and sense.index == 1) or (sense.index is even)) %}
+      <div id="sense-ad-slot-{{ sense.index }}" class="ad-slot text-center max-h-[100px] overflow-hidden">
+        <ins class="adsbygoogle"
+             style="display:block; max-height:100px"
+             data-ad-client="{{ adsense_client_id }}"
+             data-ad-slot="{{ adsense_slot_id }}"
+             data-ad-format="horizontal"
+             data-full-width-responsive="true"></ins>
+        <script>
+          (function () {
+            var host = window.location && window.location.hostname;
+            if (host === "localhost" || host === "127.0.0.1") {
+              var slot = document.getElementById("sense-ad-slot-{{ sense.index }}");
+              if (slot) slot.style.display = "none";
+              return;
+            }
+            (window.adsbygoogle = window.adsbygoogle || []).push({});
+          })();
+        </script>
       </div>
       {% endif %}
-    </article>
-    {% if include_ads and adsense_client_id and adsense_slot_id and not loop.last and (sense.index == 2 or (result.senses|length == 2 and sense.index == 1)) %}
-    <div class="my-2 text-center max-h-[110px] overflow-hidden">
-      <ins class="adsbygoogle"
-           style="display:block; max-height:100px"
-           data-ad-client="{{ adsense_client_id }}"
-           data-ad-slot="{{ adsense_slot_id }}"
-           data-ad-format="horizontal"
-           data-full-width-responsive="true"></ins>
-      <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-    </div>
-    {% endif %}
-    {% endfor %}
-  </div>
+      {% endfor %}
 
-  {% if result.totalSenses > result.shownSenses %}
-  <div class="mt-6 text-center">
-    <a href="/{{ result.lang1 }}/{{ result.lang2 }}/{{ canonical_encoded }}?limit={{ result.shownSenses + 6 }}#sense-{{ result.shownSenses }}"
-       class="inline-flex items-center justify-center rounded-md bg-white border border-slate-300 hover:border-blue-500 hover:bg-blue-50 px-5 py-2.5 text-sm font-medium text-slate-800 no-underline shadow-sm transition-colors">
-      Show 6 more ({{ result.shownSenses }} of {{ result.totalSenses }} shown)
-    </a>
+      {% if result.totalSenses > result.shownSenses %}
+      <a id="discover-more"
+         href="/{{ result.lang1 }}/{{ result.lang2 }}/{{ canonical_encoded }}?limit={{ result.shownSenses + 6 }}#sense-{{ result.shownSenses }}"
+         class="w-full rounded-lg bg-surface-container-lowest border border-outline px-4 sm:px-5 py-3 text-center hover:bg-surface-container-low no-underline transition-colors duration-state-change block">
+        <span class="font-label text-label-lg text-on-surface tabular-nums">Show 6 more ({{ result.shownSenses }} of {{ result.totalSenses }} shown)</span>
+      </a>
+      {% endif %}
+
+      <div class="flex flex-wrap items-center justify-center gap-2 pt-1 sm:pt-2">
+        <span class="font-mono text-mono-sm uppercase text-on-surface-variant">TRY:</span>
+        <a href="/en/ti/welcome" class="inline-flex items-center px-3 py-1 rounded bg-surface-container-lowest text-on-surface border border-outline hover:bg-secondary-container no-underline transition-colors duration-state-change">
+          <span class="font-label text-label-md">welcome</span>
+        </a>
+        <a href="/ti/en/%E1%88%98%E1%88%AD%E1%88%93%E1%89%A3" class="inline-flex items-center px-3 py-1 rounded bg-surface-container-lowest text-on-surface border border-outline hover:bg-secondary-container no-underline transition-colors duration-state-change">
+          <span class="font-label text-label-md">መርሓባ</span>
+        </a>
+        <a href="/de/ti/willkommen" class="inline-flex items-center px-3 py-1 rounded bg-surface-container-lowest text-on-surface border border-outline hover:bg-secondary-container no-underline transition-colors duration-state-change">
+          <span class="font-label text-label-md">willkommen</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Right: Discover More Sidebar -->
+    <aside class="lg:col-span-1 rounded-lg bg-surface-container-lowest border border-outline overflow-hidden">
+      <div class="bg-surface-container px-4 sm:px-5 py-3 border-b border-outline">
+        <h3 class="font-label text-label-lg text-primary">Discover more</h3>
+      </div>
+      <nav class="divide-y divide-outline" aria-label="Discover more">
+        <a href="/" class="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 hover:bg-surface-container-low no-underline transition-colors duration-state-change">
+          <span class="font-body text-body-md text-on-surface">Browse Reference</span>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+        <a href="/en/ti/welcome" class="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 hover:bg-surface-container-low no-underline transition-colors duration-state-change">
+          <span class="font-body text-body-md text-on-surface">English → ትግርኛ</span>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+        <a href="/de/ti/willkommen" class="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 hover:bg-surface-container-low no-underline transition-colors duration-state-change">
+          <span class="font-body text-body-md text-on-surface">Deutsch → ትግርኛ</span>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+        <a href="/about" class="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 hover:bg-surface-container-low no-underline transition-colors duration-state-change">
+          <span class="font-body text-body-md text-on-surface">About the Dictionary</span>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+        <a href="/contact" class="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 hover:bg-surface-container-low no-underline transition-colors duration-state-change">
+          <span class="font-body text-body-md text-on-surface">Send Feedback</span>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+      </nav>
+    </aside>
   </div>
   {% endif %}
-  {% endif %}
-</div>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -195,6 +260,48 @@
         activeAudio = new Audio(url);
         activeAudio.play().catch(function () {});
       };
+
+      var decBtn = document.getElementById("font-dec-btn");
+      var incBtn = document.getElementById("font-inc-btn");
+      var storageKey = "geez_mobile_font_px";
+      var defaultPx = 16;
+      var minPx = 13;
+      var maxPx = 22;
+
+      function isMobileViewport() {
+        return window.innerWidth < 640;
+      }
+
+      function readStoredPx() {
+        try {
+          var raw = parseInt(localStorage.getItem(storageKey) || "", 10);
+          if (!isNaN(raw) && raw >= minPx && raw <= maxPx) return raw;
+        } catch (e) {}
+        return defaultPx;
+      }
+
+      function applyMobileFontSize(px) {
+        if (!isMobileViewport()) {
+          document.documentElement.style.fontSize = "";
+          return;
+        }
+        document.documentElement.style.fontSize = px + "px";
+      }
+
+      function updateFontSize(delta) {
+        var nextPx = Math.max(minPx, Math.min(maxPx, readStoredPx() + delta));
+        try {
+          localStorage.setItem(storageKey, String(nextPx));
+        } catch (e) {}
+        applyMobileFontSize(nextPx);
+      }
+
+      applyMobileFontSize(readStoredPx());
+      window.addEventListener("resize", function () {
+        applyMobileFontSize(readStoredPx());
+      });
+      if (decBtn) decBtn.addEventListener("click", function () { updateFontSize(-1); });
+      if (incBtn) incBtn.addEventListener("click", function () { updateFontSize(1); });
     })();
   </script>
   {% if recaptcha_site_key and auto_verify_captcha %}

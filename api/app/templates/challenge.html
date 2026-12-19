@@ -1,16 +1,15 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 py-8">
-  <section class="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 shadow-sm space-y-4">
-    <h1 class="text-2xl font-bold text-slate-900">Verification Required</h1>
+  <section class="rounded-lg bg-surface-container-lowest border border-outline p-6 sm:p-8 space-y-4">
+    <h1 class="font-headline text-headline-lg text-primary">Verification Required</h1>
     {% if reason == "verified_rate_limit" %}
-    <p class="text-slate-700">Too many dictionary requests in a short period. Please wait a few minutes and try again.</p>
+    <p class="font-body text-body-md text-on-surface-variant">Too many dictionary requests in a short period. Please wait a few minutes and try again.</p>
     {% else %}
-    <p class="text-slate-700">Please complete quick security verification to continue browsing the dictionary.</p>
+    <p class="font-body text-body-md text-on-surface-variant">Please complete quick security verification to continue browsing the dictionary.</p>
     {% endif %}
 
-    <div id="challenge-status" class="text-sm text-slate-600">
+    <div id="challenge-status" class="font-mono text-mono-md text-on-surface-variant">
       {% if recaptcha_site_key %}
       Verifying browser session...
       {% else %}
@@ -18,10 +17,9 @@
       {% endif %}
     </div>
     <div>
-      <a href="/" class="text-sm text-blue-600 hover:underline">Return to Search</a>
+      <a href="/" class="font-label text-label-lg text-secondary hover:underline">Return to Search</a>
     </div>
   </section>
-</div>
 {% endblock %}
 
 {% block extra_scripts %}

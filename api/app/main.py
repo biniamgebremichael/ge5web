@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, Optional, Tuple
@@ -11,10 +13,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.cache import DictionaryCache, PAIR_METADATA
 from app.config import Settings, get_settings
+from app.mailer import ContactSender, MailNotConfiguredError, send_contact_email
 from app.security import SESSION_COOKIE_NAME, SecurityManager, extract_client_ip
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s:%(message)s")
 contact_logger = logging.getLogger("geez.contact")
@@ -48,6 +54,12 @@ Disallow: /
 User-agent: AhrefsSiteAudit
 Disallow: /
 
+User-agent: meta-externalagent
+Disallow: /
+
+User-agent: meta-externalads
+Disallow: /
+
 User-agent: *
 Disallow: /
 """
@@ -74,12 +86,16 @@ def create_app(
     settings: Optional[Settings] = None,
     cache: Optional[DictionaryCache] = None,
     security: Optional[SecurityManager] = None,
+    contact_sender: Optional[ContactSender] = None,
 ) -> FastAPI:
-    """Create and configure the GE5Web SSR + API FastAPI application."""
+    """Create and configure the Tigrinya Dictionary SSR + API FastAPI application."""
     cfg = settings or get_settings()
     dict_cache = cache or DictionaryCache(cfg)
     sec = security or SecurityManager(cfg)
+    mail_sender: ContactSender = contact_sender or send_contact_email
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+    styles_path = STATIC_DIR / "styles.css"
+    css_version = hashlib.sha256(styles_path.read_bytes()).hexdigest()[:8] if styles_path.exists() else ""
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -92,7 +108,7 @@ def create_app(
             await dict_cache.shutdown()
 
     app = FastAPI(
-        title="GE5Web Multi-Language Tigrinya Dictionary",
+        title="Multi-Language Tigrinya Dictionary",
         version="0.1.0",
         lifespan=lifespan,
     )
@@ -128,6 +144,7 @@ def create_app(
             "recaptcha_site_key": cfg.recaptcha_site_key if sec.is_recaptcha_configured() else None,
             "query": query,
             "autofocus_search": autofocus_search,
+            "css_version": css_version,
         }
 
     # --- Static Assets & Policy Routes (No Captcha) ---
@@ -211,16 +228,28 @@ def create_app(
             headers={"Cache-Control": "public, max-age=300"},
         )
 
-    @app.get("/contact", response_class=HTMLResponse)
-    async def contact_page(request: Request) -> HTMLResponse:
+    def _render_contact(
+        request: Request,
+        *,
+        submitted: bool = False,
+        error: Optional[str] = None,
+        form_data: Optional[Dict[str, str]] = None,
+        status_code: int = 200,
+    ) -> HTMLResponse:
         ctx = _base_ctx(
             title="Contact — Tigrinya Dictionary",
             description="Contact Tigrinya Dictionary with feedback or corrections.",
             active_page="contact",
             canonical_url="/contact",
         )
-        ctx["submitted"] = False
-        return templates.TemplateResponse(request, "contact.html", ctx)
+        ctx["submitted"] = submitted
+        ctx["error"] = error
+        ctx["form_data"] = form_data or {"name": "", "email": "", "message": ""}
+        return templates.TemplateResponse(request, "contact.html", ctx, status_code=status_code)
+
+    @app.get("/contact", response_class=HTMLResponse)
+    async def contact_page(request: Request) -> HTMLResponse:
+        return _render_contact(request)
 
     @app.post("/contact", response_class=HTMLResponse)
     async def contact_submit(request: Request) -> HTMLResponse:
@@ -229,22 +258,78 @@ def create_app(
         name = (form.get("name") or [""])[0].strip()[:100]
         email = (form.get("email") or [""])[0].strip()[:150]
         message = (form.get("message") or [""])[0].strip()[:2000]
-        if name and email and message:
-            contact_logger.info(
-                "contact_submission name=%r email=%r len=%d ip=%s",
-                name,
-                email,
-                len(message),
-                extract_client_ip(request),
+        honeypot = (form.get("website") or [""])[0].strip()
+        recaptcha_token = (form.get("recaptcha_token") or [""])[0].strip()
+        form_data = {"name": name, "email": email, "message": message}
+        client_ip = extract_client_ip(request)
+
+        # Silent drop for bots filling hidden honeypot field
+        if honeypot:
+            contact_logger.info("contact_honeypot_dropped ip=%s", client_ip)
+            return _render_contact(request, submitted=True)
+
+        if not name or not message or not _EMAIL_RE.match(email):
+            return _render_contact(
+                request,
+                error="Please provide your name, a valid email address, and a message.",
+                form_data=form_data,
+                status_code=400,
             )
-        ctx = _base_ctx(
-            title="Contact — Tigrinya Dictionary",
-            description="Contact Tigrinya Dictionary with feedback or corrections.",
-            active_page="contact",
-            canonical_url="/contact",
+
+        if not sec.check_contact_rate_limit(client_ip):
+            return _render_contact(
+                request,
+                error="Too many messages sent recently. Please try again later.",
+                form_data=form_data,
+                status_code=429,
+            )
+
+        if sec.is_recaptcha_configured():
+            try:
+                ok, _score = await sec.verify_recaptcha_v3(recaptcha_token, client_ip)
+            except Exception:
+                ok = False
+            if not ok:
+                return _render_contact(
+                    request,
+                    error="Security verification failed. Please reload the page and try again.",
+                    form_data=form_data,
+                    status_code=403,
+                )
+
+        try:
+            await mail_sender(
+                cfg,
+                name=name,
+                sender_email=email,
+                message=message,
+                client_ip=client_ip,
+            )
+        except MailNotConfiguredError:
+            contact_logger.error("contact_smtp_not_configured ip=%s", client_ip)
+            return _render_contact(
+                request,
+                error="Contact email delivery is not configured on the server yet.",
+                form_data=form_data,
+                status_code=503,
+            )
+        except Exception:
+            contact_logger.exception("contact_smtp_send_failed ip=%s", client_ip)
+            return _render_contact(
+                request,
+                error="Unable to send your message right now. Please try again later.",
+                form_data=form_data,
+                status_code=502,
+            )
+
+        contact_logger.info(
+            "contact_email_sent name=%r email=%r len=%d ip=%s",
+            name,
+            email,
+            len(message),
+            client_ip,
         )
-        ctx["submitted"] = True
-        return templates.TemplateResponse(request, "contact.html", ctx)
+        return _render_contact(request, submitted=True)
 
     # --- Home & Search Form Redirect ---
 
@@ -408,7 +493,9 @@ def create_app(
             )
 
         clean_word = word.strip()
-        if not clean_word or len(clean_word) > 80:
+        if not clean_word:
+            return RedirectResponse(url="/", status_code=302)
+        if len(clean_word) > 80:
             raise HTTPException(status_code=400, detail="Search term must be 1 to 80 characters.")
 
         safe_limit = _clamp_limit(limit, default=6, minimum=1, maximum=100)
@@ -433,7 +520,7 @@ def create_app(
             description=description,
             current_dir=pair,
             canonical_url=canonical_url,
-            include_ads=result["found"] and len(result["senses"]) >= 2,
+            include_ads=result["found"] and len(result["senses"]) > 0,
             query=clean_word,
         )
         ctx["result"] = result
@@ -469,17 +556,37 @@ def create_app(
     @app.get("/en/{word:path}")
     async def shortcut_en(word: str) -> RedirectResponse:
         clean = word.strip()
+        if not clean:
+            return RedirectResponse(url="/", status_code=302)
         return RedirectResponse(url=f"/en/ti/{quote(clean, safe='')}", status_code=302)
 
     @app.get("/de/{word:path}")
     async def shortcut_de(word: str) -> RedirectResponse:
         clean = word.strip()
+        if not clean:
+            return RedirectResponse(url="/", status_code=302)
         return RedirectResponse(url=f"/de/ti/{quote(clean, safe='')}", status_code=302)
 
     @app.get("/ti/{word:path}")
     async def shortcut_ti(word: str) -> RedirectResponse:
         clean = word.strip()
+        if not clean:
+            return RedirectResponse(url="/", status_code=302)
         return RedirectResponse(url=f"/ti/en/{quote(clean, safe='')}", status_code=302)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> Response:
+        if (
+            exc.status_code == 404
+            and request.url.path != "/"
+            and not request.url.path.startswith(("/api/", "/img/"))
+        ):
+            return RedirectResponse(url="/", status_code=302)
+        return JSONResponse(
+            {"detail": exc.detail},
+            status_code=exc.status_code,
+            headers=getattr(exc, "headers", None),
+        )
 
     return app
 

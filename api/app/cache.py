@@ -316,14 +316,22 @@ class DictionaryCache:
                 "suggestions": self.suggest(clean_term, direction="auto", limit=6),
             }
 
+        non_ti_lang = lang2 if lang1 == "ti" else lang1
+        allowed_langs = {lang1, lang2}
+
         total_senses = len(filtered_raw_senses)
+        all_payloads = self._get_senses_batch([sid for sid, _ in filtered_raw_senses])
+
+        # Put senses without example sentences for this pair at the back, preserving rank order within each group
+        filtered_raw_senses.sort(
+            key=lambda item: 0 if any(ex.get("l") == non_ti_lang for ex in all_payloads.get(item[0], {}).get("ex", [])) else 1
+        )
+
         slice_senses = filtered_raw_senses[:limit]
-        sense_payloads = self._get_senses_batch([sid for sid, _ in slice_senses])
+        sense_payloads = all_payloads
 
         canonical_word = entry["word"]
         canonical_lower = canonical_word.lower()
-        non_ti_lang = lang2 if lang1 == "ti" else lang1
-        allowed_langs = {lang1, lang2}
 
         rendered_senses: List[Dict[str, Any]] = []
         for idx, (sid, trs) in enumerate(slice_senses, start=1):
@@ -408,22 +416,24 @@ class DictionaryCache:
             src_synonyms_out = _build_syn_list(lang1, lang2, 8)
             en_synonyms_out = _build_syn_list("en", "ti", 5) if pair in ("de/ti", "ti/de") else []
 
-            # Filter antonyms strictly to {lang1, lang2}
+            # Split antonyms into destination language (lang2) first, then source language (lang1)
             ant_map = sc.get("ant", {})
-            antonyms_out: List[Dict[str, str]] = []
-            for a_lang in (lang1, lang2):
-                if a_lang not in allowed_langs:
-                    continue
-                other_lang = lang2 if a_lang == lang1 else lang1
-                for w in ant_map.get(a_lang, []):
-                    antonyms_out.append(
-                        {
-                            "word": w,
-                            "lang": a_lang,
-                            "langBadge": a_lang.upper(),
-                            "href": f"/{a_lang}/{other_lang}/{quote(w, safe='')}",
-                        }
-                    )
+
+            def _build_ant_list(target_lang: str, other_lang: str) -> List[Dict[str, str]]:
+                if target_lang not in allowed_langs:
+                    return []
+                return [
+                    {
+                        "word": w,
+                        "lang": target_lang,
+                        "href": f"/{target_lang}/{other_lang}/{quote(w, safe='')}",
+                    }
+                    for w in ant_map.get(target_lang, [])
+                ]
+
+            dest_antonyms_out = _build_ant_list(lang2, lang1)
+            src_antonyms_out = _build_ant_list(lang1, lang2)
+            antonyms_out = dest_antonyms_out + src_antonyms_out
 
             # Filter examples strictly to non_ti_lang (en for en/ti & ti/en; de for de/ti & ti/de)
             if lang1 == "ti":
@@ -458,6 +468,8 @@ class DictionaryCache:
                     "srcSynonyms": src_synonyms_out,
                     "enSynonyms": en_synonyms_out,
                     "synonyms": src_synonyms_out,
+                    "destAntonyms": dest_antonyms_out,
+                    "srcAntonyms": src_antonyms_out,
                     "antonyms": antonyms_out,
                     "examples": examples_out,
                 }

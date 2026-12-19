@@ -10,49 +10,119 @@
   
   <link rel="icon" href="/img/favicon.ico" type="image/x-icon" />
   <link rel="shortcut icon" href="/img/favicon.ico" type="image/x-icon" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Abyssinica+SIL&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=c71113ca" />
   
   
 </head>
-<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased" style="font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Ethiopic', sans-serif;">
-  <header class="site-header bg-white border-b border-slate-200">
-  <div class="header-inner max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-    <a class="brand inline-flex items-center gap-2 text-xl font-bold text-slate-900 no-underline" href="/">
-      <img src="/img/logom.png" alt="" class="h-8 w-auto shrink-0" />
-      <span>Tigrinya Dictionary</span>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <div class="w-full bg-gradient-to-br from-primary via-primary-container to-secondary text-on-primary">
+      <header class="site-header w-full border-b border-outline-variant/20 relative">
+  <div class="header-inner max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4 flex items-center justify-between gap-3 sm:gap-x-8">
+    <a class="brand flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0 no-underline" href="/">
+      <img src="/img/logom.png" alt="" class="h-8 sm:h-9 w-auto shrink-0" />
+      <span class="font-headline text-headline-sm sm:text-headline-md text-on-primary">Tigrinya Dictionary</span>
     </a>
-    <nav class="site-nav flex items-center gap-4 flex-wrap text-sm font-medium" aria-label="Primary navigation">
-      <div class="inline-flex items-center gap-1.5">
-        <a href="/" class="text-slate-700 hover:text-blue-600 no-underline">Search</a>
-        <select id="header-dir" aria-label="Dictionary direction" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-slate-50 text-slate-700"
-                onchange="if (window.setDirection) { setDirection(this.value); } else { window.location.href = '/?dir=' + encodeURIComponent(this.value); }">
-          <option value="auto" selected>Auto</option>
-          <option value="en/ti">EN → TI</option>
-          <option value="de/ti">DE → TI</option>
-          <option value="ti/en">TI → EN</option>
-          <option value="ti/de">TI → DE</option>
-        </select>
-      </div>
-      <a href="/about" class="text-slate-700 hover:text-blue-600 no-underline">About</a>
-      <a href="/privacy" class="text-slate-700 hover:text-blue-600 no-underline active text-blue-700 font-semibold" aria-current="page">Privacy</a>
-      <a href="/contact" class="text-slate-700 hover:text-blue-600 no-underline">Contact</a>
+
+    <!-- Desktop navigation flushed right -->
+    <nav class="site-nav hidden sm:flex flex-wrap items-center gap-x-6 gap-y-2 text-on-dark-muted" aria-label="Primary navigation">
+      <select id="header-dir" aria-label="Dictionary direction"
+              onchange="if (window.setDirection) { setDirection(this.value); } else { window.location.href = '/?dir=' + encodeURIComponent(this.value); }"
+              class="rounded border border-outline-variant/40 bg-primary/70 text-on-primary font-mono text-mono-md px-2.5 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-on-primary focus:border-on-primary">
+        <option value="auto" selected>Auto</option>
+        <option value="en/ti">EN → TI</option>
+        <option value="de/ti">DE → TI</option>
+        <option value="ti/en">TI → EN</option>
+        <option value="ti/de">TI → DE</option>
+      </select>
+      <a href="/about" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-label text-label-lg">About</span>
+      </a>
+      <a href="/privacy" class="hover:text-on-primary no-underline transition-colors duration-state-change active text-on-primary font-semibold" aria-current="page">
+        <span class="font-label text-label-lg">Privacy</span>
+      </a>
+      <a href="/contact" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-label text-label-lg">Contact</span>
+      </a>
     </nav>
+
+    <!-- Mobile Hamburger Menu Button -->
+    <button id="mobile-menu-toggle" type="button"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-nav-dropdown"
+            class="sm:hidden inline-flex items-center justify-center w-10 h-10 rounded-md bg-primary text-on-primary border border-outline-variant/40 hover:bg-primary-container transition-colors duration-state-change cursor-pointer shrink-0">
+      <span id="mobile-menu-icon" class="material-symbols-outlined text-headline-md" aria-hidden="true">menu</span>
+    </button>
   </div>
+
+  <!-- Collapsible Mobile Dropdown Menu -->
+  <nav id="mobile-nav-dropdown" hidden aria-label="Mobile navigation"
+       class="sm:hidden px-4 py-3 border-t border-outline-variant/20 bg-primary flex flex-col gap-2">
+    <div class="px-3 py-2 flex items-center justify-between gap-3">
+      <span class="font-label text-label-md text-on-dark-muted">Direction</span>
+      <select id="mobile-header-dir" aria-label="Dictionary direction"
+              onchange="if (window.setDirection) { setDirection(this.value); } else { window.location.href = '/?dir=' + encodeURIComponent(this.value); }"
+              class="rounded border border-outline-variant/40 bg-primary-container text-on-primary font-mono text-mono-md px-2.5 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-on-primary focus:border-on-primary">
+        <option value="auto" selected>Auto</option>
+        <option value="en/ti">EN → TI</option>
+        <option value="de/ti">DE → TI</option>
+        <option value="ti/en">TI → EN</option>
+        <option value="ti/de">TI → DE</option>
+      </select>
+    </div>
+    <a href="/about" class="px-3 py-2 rounded-md no-underline hover:bg-primary-container transition-colors duration-state-change text-on-dark-muted hover:text-on-primary">
+      <span class="font-label text-label-lg">About</span>
+    </a>
+    <a href="/privacy" class="px-3 py-2 rounded-md no-underline hover:bg-primary-container transition-colors duration-state-change text-on-primary font-semibold" aria-current="page">
+      <span class="font-label text-label-lg">Privacy</span>
+    </a>
+    <a href="/contact" class="px-3 py-2 rounded-md no-underline hover:bg-primary-container transition-colors duration-state-change text-on-dark-muted hover:text-on-primary">
+      <span class="font-label text-label-lg">Contact</span>
+    </a>
+  </nav>
 </header>
-  
-  <main class="flex-1 w-full">
-    
-<div class="max-w-4xl mx-auto px-4 py-8">
-  <article class="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 shadow-sm space-y-5">
-    <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Privacy Policy</h1>
-    <p class="text-slate-700 leading-relaxed">
+<script>
+  (function () {
+    var btn = document.getElementById("mobile-menu-toggle");
+    var menu = document.getElementById("mobile-nav-dropdown");
+    var icon = document.getElementById("mobile-menu-icon");
+    if (!btn || !menu || !icon) return;
+    btn.addEventListener("click", function () {
+      var isHidden = menu.hasAttribute("hidden");
+      if (isHidden) {
+        menu.removeAttribute("hidden");
+        btn.setAttribute("aria-expanded", "true");
+        icon.textContent = "close";
+      } else {
+        menu.setAttribute("hidden", "");
+        btn.setAttribute("aria-expanded", "false");
+        icon.textContent = "menu";
+      }
+    });
+  })();
+</script>
+      
+    </div>
+    <main class="flex-1 w-full max-w-6xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col gap-3.5 sm:gap-6">
+      
+  <article class="rounded-lg bg-surface-container-lowest border border-outline p-6 sm:p-8 flex flex-col gap-5">
+    <div class="pb-4 border-b border-outline">
+      <span class="font-mono text-mono-sm uppercase text-secondary">Privacy &amp; Compliance</span>
+      <h1 class="font-headline text-headline-lg text-primary mt-1">Privacy Policy</h1>
+    </div>
+    <p class="font-body text-body-lg text-on-surface leading-relaxed">
       Tigrinya Dictionary respects your privacy. This page explains what limited technical data is processed when
       you search the dictionary and how third-party services such as Google AdSense and Google reCAPTCHA v3 operate.
     </p>
 
     <section class="space-y-2">
-      <h2 class="text-lg font-semibold text-slate-900">Session &amp; Rate-Limiting Cookie (<code>__session</code>)</h2>
-      <p class="text-slate-700 leading-relaxed">
+      <h2 class="font-headline text-headline-sm text-primary">Session &amp; Rate-Limiting Cookie (<code>__session</code>)</h2>
+      <p class="font-body text-body-md text-on-surface-variant leading-relaxed">
         To protect the dictionary service against automated scraping while keeping lookups fast for human visitors,
         we issue an HTTP-only signed session cookie named <code>__session</code> after background verification.
         This cookie is bound to a coarse IP subnet prefix and expiry timestamp and does not contain personal profiles
@@ -61,17 +131,17 @@
     </section>
 
     <section class="space-y-2">
-      <h2 class="text-lg font-semibold text-slate-900">Google reCAPTCHA v3</h2>
-      <p class="text-slate-700 leading-relaxed">
+      <h2 class="font-headline text-headline-sm text-primary">Google reCAPTCHA v3</h2>
+      <p class="font-body text-body-md text-on-surface-variant leading-relaxed">
         Dictionary lookup pages may use Google reCAPTCHA v3 in the background to distinguish genuine users from
         abusive bots. Use of reCAPTCHA is subject to the Google Privacy Policy and Terms of Service.
       </p>
     </section>
 
     <section class="space-y-2">
-      <h2 class="text-lg font-semibold text-slate-900">Google AdSense &amp; Advertising Cookies</h2>
-      <p class="text-slate-700 leading-relaxed">
-        We partner with Google AdSense on search and dictionary entry pages to keep the dictionary free. Google and
+      <h2 class="font-headline text-headline-sm text-primary">Google AdSense &amp; Advertising Cookies</h2>
+      <p class="font-body text-body-md text-on-surface-variant leading-relaxed">
+        We partner with Google AdSense on dictionary entry pages to keep the dictionary free. Google and
         its partners may use cookies to serve ads based on your prior visits to this or other websites. You can
         manage personalized advertising preferences through Google Ads Settings. Informational pages such as About
         and Privacy do not display ad units.
@@ -79,27 +149,35 @@
     </section>
 
     <section class="space-y-2">
-      <h2 class="text-lg font-semibold text-slate-900">Contact</h2>
-      <p class="text-slate-700 leading-relaxed">
+      <h2 class="font-headline text-headline-sm text-primary">Contact</h2>
+      <p class="font-body text-body-md text-on-surface-variant leading-relaxed">
         If you have questions about this privacy policy, please reach out via our
-        <a href="/contact" class="text-blue-600 hover:underline">Contact page</a>.
+        <a href="/contact" class="text-secondary font-label hover:underline">Contact page</a>.
       </p>
     </section>
   </article>
-</div>
 
-  </main>
-  <footer class="site-footer border-t border-slate-200 bg-white mt-12">
-  <div class="max-w-4xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-600">
-    <div>&copy; 2026 Tigrinya Dictionary (GE5Web). WordNet 3.1, OdeNet &amp; Tigrinya Lexicon.</div>
-    <div class="flex items-center gap-4">
-      <a href="/" class="text-slate-600 hover:text-blue-600 no-underline">Search</a>
-      <a href="/about" class="text-slate-600 hover:text-blue-600 no-underline">About</a>
-      <a href="/privacy" class="text-slate-600 hover:text-blue-600 no-underline">Privacy</a>
-      <a href="/contact" class="text-slate-600 hover:text-blue-600 no-underline">Contact</a>
+    </main>
+    <footer id="footer" class="site-footer w-full bg-primary text-on-dark-muted border-t border-outline-variant/20">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 text-center sm:text-left">
+    <span class="font-mono text-mono-sm uppercase">&copy; 2026 TIGRINYA DICTIONARY</span>
+    <div class="flex items-center gap-4 sm:gap-5">
+      <a href="/" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-mono text-mono-sm">Search</span>
+      </a>
+      <a href="/about" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-mono text-mono-sm">About</span>
+      </a>
+      <a href="/privacy" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-mono text-mono-sm">Privacy</span>
+      </a>
+      <a href="/contact" class="hover:text-on-primary no-underline transition-colors duration-state-change">
+        <span class="font-mono text-mono-sm">Contact</span>
+      </a>
     </div>
   </div>
 </footer>
+  </div>
   
 </body>
 </html>
