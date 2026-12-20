@@ -33,8 +33,21 @@ Then run:
 acceptance_tests\.venv\Scripts\python.exe -m pytest acceptance_tests -v --base-url=http://127.0.0.1:8080 --run-rate-limit --headed --browser-channel=chrome
 ```
 
-### 3. Safe live browser + bot checks against production
+### 3. Safe live checks against production (each file stays within 5 unverified lookups)
+Run the two safe suites separately (waiting 10 min between them on the same IP, since Google reCAPTCHA v3 often flags Playwright automation `webdriver` as a bot):
 ```powershell
-acceptance_tests\.venv\Scripts\python.exe -m pytest acceptance_tests -v --base-url=https://dictionary.geezexperience.com --headed --browser-channel=chrome
+acceptance_tests\.venv\Scripts\python.exe -m pytest acceptance_tests/test_bot_contracts.py -v --base-url=https://dictionary.geezexperience.com
+```
+And cleanly (after 10 min):
+```powershell
+acceptance_tests\.venv\Scripts\python.exe -m pytest acceptance_tests/test_user_contracts.py -v --base-url=https://dictionary.geezexperience.com --headed --browser-channel=chrome
+```
+
+### 4. Test post-reCAPTCHA 50-query limit on live production (`--session-cookie`)
+1. Open `https://dictionary.geezexperience.com` in your normal Chrome browser and visit 6 words (`love`, `hand`, `water`, `fire`, `sun`, `moon`) until reCAPTCHA v3 passes silently.
+2. In Chrome DevTools (`F12` → Application → Cookies → `https://dictionary.geezexperience.com`), copy the value of `__session`.
+3. Run the verified 50-query contract test:
+```powershell
+acceptance_tests\.venv\Scripts\python.exe -m pytest acceptance_tests/test_user_contracts.py -k "verified_session" -v --base-url=https://dictionary.geezexperience.com --run-rate-limit --session-cookie="<PASTE_SESSION_COOKIE>"
 ```
 *(Warning: passing `--run-rate-limit` against `https://dictionary.geezexperience.com` will trigger the real 10–30 minute rate limit / cooldown on your public IP.)*

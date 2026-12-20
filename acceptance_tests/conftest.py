@@ -29,6 +29,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=os.getenv("PLAYWRIGHT_CHANNEL", "chrome"),
         help="Playwright browser channel (e.g. 'chrome', 'msedge', or '' for bundled chromium).",
     )
+    parser.addoption(
+        "--session-cookie",
+        action="store",
+        default=os.getenv("GEEZ_SESSION_COOKIE", ""),
+        help="Verified `__session` cookie value copied from a real Chrome browser after passing reCAPTCHA v3.",
+    )
 
 
 @pytest.fixture(scope="session")
@@ -49,6 +55,12 @@ def headed(request: pytest.FixtureRequest) -> bool:
 @pytest.fixture(scope="session")
 def browser_channel(request: pytest.FixtureRequest) -> str | None:
     val = str(request.config.getoption("--browser-channel") or "").strip()
+    return val or None
+
+
+@pytest.fixture(scope="session")
+def session_cookie(request: pytest.FixtureRequest) -> str | None:
+    val = str(request.config.getoption("--session-cookie") or "").strip()
     return val or None
 
 

@@ -71,11 +71,12 @@ def test_disallowed_non_google_bots_blocked_with_410(http: httpx.Client, bot_ua:
 
 def test_bot_410_does_not_poison_human_users(http: httpx.Client) -> None:
     """A 410 for a blocked bot must never cause a subsequent Chrome user to receive cached 410."""
-    bot = http.get("/en/ti/hand", headers={"User-Agent": "AhrefsBot/7.0"})
+    bot = http.get("/en/ti/love", headers={"User-Agent": "AhrefsBot/7.0"})
     assert bot.status_code == 410
-    human = http.get("/en/ti/hand", headers={"User-Agent": _HUMAN_CHROME_UA})
+    human = http.get("/en/ti/love", headers={"User-Agent": _HUMAN_CHROME_UA})
     assert human.status_code == 200, f"Human user got {human.status_code} after bot hit (CDN cache poisoning!)"
-    assert "ፍቕሪ" in human.text or "ኢድ" in human.text
+    assert "ፍቕሪ" in human.text
+    assert "pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" in human.text
 
 
 def test_home_and_static_assets_always_accessible(http: httpx.Client) -> None:
@@ -90,8 +91,8 @@ def test_home_and_static_assets_always_accessible(http: httpx.Client) -> None:
 
 
 def test_direct_word_links_and_language_directions(http: httpx.Client) -> None:
+    # Remaining 3 directions (/en/ti/love is covered above to keep safe suite <= 5 lookups)
     cases = [
-        ("/en/ti/love", "ፍቕሪ", ".mp3"),
         ("/de/ti/Liebe", "ፍቕሪ", None),
         (f"/ti/en/{quote('ፍቕሪ')}", "love", ".mp3"),
         (f"/ti/de/{quote('ፍቕሪ')}", "Liebe", None),

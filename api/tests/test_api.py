@@ -1290,4 +1290,21 @@ def test_captcha_cooldown_and_verify_rate_limit_protect_quota(compiled_db: Path)
         assert len(c_slim.text) < 200
 
 
+def test_gzip_compression_reduces_html_bandwidth(compiled_db: Path) -> None:
+    cfg = _make_settings(compiled_db)
+    app = create_app(cfg)
+    with TestClient(app) as client:
+        r_raw = client.get("/en/ti/love", headers={"accept-encoding": "identity"})
+        assert r_raw.status_code == 200
+        assert r_raw.headers.get("content-encoding") is None
+
+        r_gz = client.get("/en/ti/love", headers={"accept-encoding": "gzip"})
+        assert r_gz.status_code == 200
+        assert r_gz.headers.get("content-encoding") == "gzip"
+        assert "vary" in r_gz.headers and "accept-encoding" in r_gz.headers["vary"].lower()
+        assert int(r_gz.headers["content-length"]) < len(r_raw.content) * 0.45
+        assert "love" in r_gz.text
+
+
+
 

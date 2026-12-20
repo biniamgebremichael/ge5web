@@ -27,9 +27,11 @@ def browser(headed: bool, browser_channel: str | None):
 
 
 @pytest.fixture(scope="module")
-def user_context(browser):
+def user_context(browser, base_url: str, session_cookie: str | None):
     """Shared browser context so `__session` cookie persists just like a real user's browser."""
     context = browser.new_context(user_agent=DESKTOP_UA, viewport={"width": 1280, "height": 800})
+    if session_cookie:
+        context.add_cookies([{"name": "__session", "value": session_cookie, "url": f"{base_url}/"}])
     yield context
     context.close()
 
@@ -80,9 +82,9 @@ def test_browser_direct_word_links_and_synonym_navigation(user_context, base_url
     page = user_context.new_page()
     page.set_viewport_size({"width": 1280, "height": 800})
     try:
+        # 2 direct lookups + 1 pill click (+1 home search + 1 mobile lookup = 5 total safe lookups)
         for path, expected_text in (
             ("/de/ti/Liebe", "ፍቕሪ"),
-            ("/ti/en/%E1%8D%8D%E1%89%95%E1%88%AA", "love"),
             ("/ti/de/%E1%8D%8D%E1%89%95%E1%88%AA", "Liebe"),
         ):
             status = _goto_lookup(page, f"{base_url}{path}")
@@ -149,11 +151,14 @@ def test_browser_human_captcha_and_50_query_window(
     browser,
     base_url: str,
     run_rate_limit: bool,
+    session_cookie: str | None,
     request: pytest.FixtureRequest,
 ) -> None:
     """Drive lookups in a real browser until challenge appears, verify reCAPTCHA + 50-query limit."""
     if not run_rate_limit:
         pytest.skip("Pass --run-rate-limit (and preferably --headed) to test live reCAPTCHA + 50-query limit.")
+    if session_cookie:
+        pytest.skip("Using --session-cookie; covered by test_browser_verified_session_50_query_window.")
 
     # When run alongside earlier safe lookup tests on the same IP, ~12 of the 50 window hits are already used.
     shared_session = len(request.session.items) > 1
@@ -201,5 +206,59 @@ def test_browser_human_captcha_and_50_query_window(
 
         if saw_challenge:
             pytest.fail("Exceeded 58 queries without hitting the 50-query verified limit!")
+    finally:
+        context.close()
+
+
+def test_browser_verified_session_50_query_window(
+    browser,
+    base_url: str,
+    run_rate_limit: bool,
+    session_cookie: str | None,
+    request: pytest.FixtureRequest,
+) -> None:
+    """Verify post-reCAPTCHA browsing using a real `__session` cookie up to the 50-query / 10-min limit."""
+    if not run_rate_limit or not session_cookie:
+        pytest.skip("Pass --run-rate-limit --session-cookie=<__session> to test verified 50-query limit.")
+
+    shared_session = len(request.session.items) > 1
+    min_expected_hits = 40 if shared_session else 44
+
+    context = browser.new_context(user_agent=DESKTOP_UA, viewport={"width": 1280, "height": 800})
+    context.add_cookies([{"name": "__session", "value": session_cookie, "url": f"{base_url}/"}])
+    page = context.new_page()
+    words = [
+        "love", "hand", "water", "fire", "sun", "moon", "star", "earth", "tree", "book",
+        "house", "bread", "milk", "peace", "truth", "heart", "mind", "time", "day", "night",
+        "work", "life", "light", "sound", "word", "name", "road", "door", "wind", "rain",
+        "sea", "stone", "gold", "iron", "bird", "fish", "lion", "horse", "sheep", "goat",
+        "seed", "fruit", "flower", "leaf", "root", "sky", "cloud", "mountain", "river", "valley",
+        "brother", "sister", "mother", "father", "friend", "teacher", "student", "city",
+    ]
+    try:
+        verified_hits = 0
+        for idx, w in enumerate(words):
+            resp = page.goto(f"{base_url}/en/ti/{w}?verified={idx}", wait_until="domcontentloaded")
+            assert resp is not None
+            body = page.content()
+            if resp.status == 429:
+                # Verified session must never be asked to solve CAPTCHA again
+                assert "recaptcha/api.js" not in body
+                assert "/api/v1/session/verify" not in body
+                assert verified_hits >= min_expected_hits, (
+                    f"Hit 429 prematurely at verified lookup #{idx + 1} (verified_hits={verified_hits}, "
+                    f"expected >= {min_expected_hits}). Did you already consume lookups in this 10-min window?"
+                )
+                # Home and static policy routes must still stay open at 200
+                home_resp = page.goto(f"{base_url}/", wait_until="domcontentloaded")
+                assert home_resp is not None and home_resp.status == 200
+                about_resp = page.goto(f"{base_url}/about", wait_until="domcontentloaded")
+                assert about_resp is not None and about_resp.status == 200
+                return
+            assert resp.status in (200, 404)
+            assert "Verification Required" not in body
+            verified_hits += 1
+
+        pytest.fail("Completed 58 verified lookups without hitting the 50-query / 10-min rate limit!")
     finally:
         context.close()
