@@ -488,6 +488,12 @@ def create_app(
         if not decision.allowed:
             if decision.reason == "blocked_bot_ua":
                 return PlainTextResponse("Gone", status_code=410)
+            if not decision.show_challenge:
+                return PlainTextResponse(
+                    "Too Many Requests. Please wait and try again.",
+                    status_code=decision.status_code,
+                    headers={"Cache-Control": "private, no-store"},
+                )
             ctx = _base_ctx(
                 title="Verification Required — Tigrinya Dictionary",
                 description="Quick verification to continue browsing the dictionary.",

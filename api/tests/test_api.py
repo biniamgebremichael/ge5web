@@ -1238,6 +1238,8 @@ def test_captcha_cooldown_and_verify_rate_limit_protect_quota(compiled_db: Path)
         assert chal_cooldown.status_code == 429
         assert "recaptcha/api.js" not in chal_cooldown.text
         assert "/api/v1/session/verify" not in chal_cooldown.text
+        assert "<html" not in chal_cooldown.text.lower()
+        assert len(chal_cooldown.text) < 200
         assert siteverify_calls[0] == 1
 
         # After cooldown expires, IP can attempt verification again
@@ -1258,7 +1260,7 @@ def test_captcha_cooldown_and_verify_rate_limit_protect_quota(compiled_db: Path)
         assert r_over.json()["detail"]["code"] == "VERIFY_RATE_LIMIT"
         assert siteverify_calls[0] == calls_before_limit
 
-        # 4. Exceeding verified_limit_per_window serves challenge.html WITHOUT loading reCAPTCHA
+        # 4. Exceeding verified_limit_per_window serves lightweight 429 text WITHOUT challenge.html
         heavy_hdrs = {"x-forwarded-for": "198.51.100.73", "user-agent": "Mozilla/5.0"}
         v_heavy = client.post("/api/v1/session/verify", json={"token": "heavy-ok"}, headers=heavy_hdrs)
         assert v_heavy.status_code == 200
@@ -1268,6 +1270,23 @@ def test_captcha_cooldown_and_verify_rate_limit_protect_quota(compiled_db: Path)
         assert chal_heavy.status_code == 429
         assert "recaptcha/api.js" not in chal_heavy.text
         assert "/api/v1/session/verify" not in chal_heavy.text
+        assert "<html" not in chal_heavy.text.lower()
+        assert len(chal_heavy.text) < 200
+
+        # 5. Scraper ignoring challenge.html gets full challenge 3 times, then lightweight 429 text
+        client.cookies.clear()
+        ignorer_hdrs = {"x-forwarded-for": "203.0.113.74", "user-agent": "Mozilla/5.0"}
+        for _ in range(cfg.unverified_limit_per_window):
+            assert client.get("/en/ti/love", headers=ignorer_hdrs).status_code == 200
+        for _ in range(3):
+            c_html = client.get("/en/ti/love", headers=ignorer_hdrs)
+            assert c_html.status_code == 429
+            assert "Verification Required" in c_html.text
+            assert "/api/v1/session/verify" in c_html.text
+        c_slim = client.get("/en/ti/love", headers=ignorer_hdrs)
+        assert c_slim.status_code == 429
+        assert "<html" not in c_slim.text.lower()
+        assert len(c_slim.text) < 200
 
 
 

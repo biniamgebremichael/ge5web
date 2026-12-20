@@ -116,6 +116,7 @@ class AccessDecision:
     has_valid_session: bool = False
     status_code: int = 200
     remaining: int = 0
+    show_challenge: bool = False
 
 
 class SecurityManager:
@@ -337,6 +338,7 @@ class SecurityManager:
         status_code: int,
         hits: int,
         has_valid_session: bool = False,
+        show_challenge: bool = False,
     ) -> AccessDecision:
         xff = request.headers.get("x-forwarded-for", "")
         socket_ip = request.client.host if request.client and request.client.host else ""
@@ -369,6 +371,7 @@ class SecurityManager:
             has_valid_session=has_valid_session,
             status_code=status_code,
             remaining=0,
+            show_challenge=show_challenge,
         )
 
     async def check_lookup_access(self, request: Request) -> AccessDecision:
@@ -443,6 +446,8 @@ class SecurityManager:
                 reason="captcha_required",
                 status_code=429,
                 hits=hits,
+                # Serve full challenge.html only on initial blocks; scrapers ignoring it get lightweight 429 text.
+                show_challenge=(hits <= unverified_limit + 3),
             )
 
         return AccessDecision(
