@@ -46,6 +46,8 @@ class Settings:
 
     # Optional GCS SQLite bundle URI (e.g. gs://geezexperience/web_db/dictionary.db)
     gcs_db_uri: Optional[str] = None
+    verify_limit_per_window: int = 3
+    captcha_fail_cooldown_seconds: int = 1800
 
     # Contact Form / Google SMTP
     contact_to_email: str = "biniamg@gmail.com"
@@ -64,7 +66,7 @@ def get_settings() -> Settings:
     gcs_db_uri = (os.getenv("GCS_DB_URI") or "").strip() or None
     recaptcha_site_key = os.getenv("RECAPTCHA_SITE_KEY") or None
     recaptcha_secret_key = os.getenv("RECAPTCHA_SECRET_KEY") or None
-    default_unverified = "2" if (recaptcha_site_key and recaptcha_secret_key) else "50"
+    default_unverified = "5" if (recaptcha_site_key and recaptcha_secret_key) else "50"
     return Settings(
         use_sqlite=_parse_bool(os.getenv("USE_SQLITE"), default=sqlite_path.exists() or bool(gcs_db_uri)),
         sqlite_path=sqlite_path,
@@ -74,10 +76,12 @@ def get_settings() -> Settings:
         recaptcha_secret_key=recaptcha_secret_key,
         recaptcha_min_score=float(os.getenv("RECAPTCHA_MIN_SCORE", "0.5")),
         session_secret=os.getenv("SESSION_SECRET") or secrets.token_hex(32),
-        session_ttl_seconds=int(os.getenv("SESSION_TTL_SECONDS", "7200")),
+        session_ttl_seconds=int(os.getenv("SESSION_TTL_SECONDS", "86400")),
         rate_window_seconds=int(os.getenv("RATE_WINDOW_SECONDS", "600")),
         unverified_limit_per_window=int(os.getenv("UNVERIFIED_LIMIT_PER_WINDOW", default_unverified)),
         verified_limit_per_window=int(os.getenv("VERIFIED_LIMIT_PER_WINDOW", "50")),
+        verify_limit_per_window=int(os.getenv("CAPTCHA_VERIFY_LIMIT_PER_WINDOW", "3")),
+        captcha_fail_cooldown_seconds=int(os.getenv("CAPTCHA_FAIL_COOLDOWN_SECONDS", "1800")),
         abuser_log_interval_seconds=int(os.getenv("ABUSER_LOG_INTERVAL_SECONDS", "600")),
         adsense_client_id=os.getenv("ADSENSE_CLIENT_ID", "ca-pub-5886573145006031"),
         adsense_slot_id=os.getenv("ADSENSE_SLOT_ID", "9444906304"),

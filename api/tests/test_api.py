@@ -748,17 +748,19 @@ def test_firebase_hosting_proxy_cookie_stripping_and_429_recovery(compiled_db: P
 
     with TestClient(app) as client:
         sec._http_client = httpx.AsyncClient(transport=httpx.MockTransport(_recaptcha_handler))
-        # Lookups #1 and #2 succeed without session cookie
+        # Lookups #1 and #2 succeed without session cookie and without eager reCAPTCHA calls
         r1 = _via_firebase_proxy(client, "GET", "/en/ti/love")
         assert r1.status_code == 200
-        assert "/api/v1/session/verify" in r1.text
+        assert "/api/v1/session/verify" not in r1.text
+        assert "recaptcha/api.js" not in r1.text
 
         r2 = _via_firebase_proxy(client, "GET", "/en/ti/hand")
         assert r2.status_code == 200
 
-        # Lookup #3 without verifying triggers 429 challenge with root-relative return URL
+        # Lookup #3 without verifying triggers 429 challenge with root-relative return URL and reCAPTCHA
         r3 = _via_firebase_proxy(client, "GET", "/en/ti/love?limit=12")
         assert r3.status_code == 429
+        assert "/api/v1/session/verify" in r3.text
         assert '"/en/ti/love?limit=12"' in r3.text
         assert "geez-customer-api-uc.a.run.app" not in r3.text
 
@@ -960,11 +962,16 @@ def test_local_dev_unverified_limit_defaults_higher_without_recaptcha(monkeypatc
     monkeypatch.delenv("RECAPTCHA_SITE_KEY", raising=False)
     monkeypatch.delenv("RECAPTCHA_SECRET_KEY", raising=False)
     monkeypatch.delenv("UNVERIFIED_LIMIT_PER_WINDOW", raising=False)
+    monkeypatch.delenv("SESSION_TTL_SECONDS", raising=False)
     assert get_settings().unverified_limit_per_window == 50
 
     monkeypatch.setenv("RECAPTCHA_SITE_KEY", "site-key")
     monkeypatch.setenv("RECAPTCHA_SECRET_KEY", "secret-key")
-    assert get_settings().unverified_limit_per_window == 2
+    cfg = get_settings()
+    assert cfg.unverified_limit_per_window == 5
+    assert cfg.session_ttl_seconds == 86400
+    assert cfg.verify_limit_per_window == 3
+    assert cfg.captcha_fail_cooldown_seconds == 1800
 
 
 def test_en_ti_love_ssr_matches_style_layout() -> None:
@@ -1184,5 +1191,83 @@ def test_contact_form_google_smtp_and_spam_protection(compiled_db: Path, monkeyp
         assert r_limit.status_code == 429
         assert "Too many messages" in r_limit.text
         assert len(delivered) == 5
+
+
+def test_captcha_cooldown_and_verify_rate_limit_protect_quota(compiled_db: Path) -> None:
+    clock = [3000.0]
+    cfg = _make_settings(
+        compiled_db,
+        recaptcha_site_key="prod-site-key",
+        recaptcha_secret_key="prod-secret-key",
+    )
+    sec = SecurityManager(cfg, dns_verifier=lambda _ip: False, now_fn=lambda: clock[0])
+    app = create_app(cfg, security=sec)
+
+    siteverify_calls = [0]
+    next_score = [0.1]
+
+    def _recaptcha_handler(request: httpx.Request) -> httpx.Response:
+        siteverify_calls[0] += 1
+        return httpx.Response(200, json={"success": True, "score": next_score[0]})
+
+    with TestClient(app) as client:
+        sec._http_client = httpx.AsyncClient(transport=httpx.MockTransport(_recaptcha_handler))
+
+        # 1. Blocked bot UAs get 410 on /api/v1/session/verify without calling Google siteverify
+        for ua in ("Shap-User/0.1.0", "Mozilla/5.0 HeadlessChrome/120.0", "Playwright/1.40"):
+            resp = client.post(
+                "/api/v1/session/verify",
+                json={"token": "bot-tok"},
+                headers={"x-forwarded-for": "198.51.100.70", "user-agent": ua},
+            )
+            assert resp.status_code == 410
+        assert siteverify_calls[0] == 0
+
+        # 2. Failed reCAPTCHA puts IP into cooldown so subsequent verify/lookup calls spend 0 siteverify quota
+        bot_hdrs = {"x-forwarded-for": "198.51.100.71", "user-agent": "Mozilla/5.0 Chrome/159.0.0.0"}
+        fail1 = client.post("/api/v1/session/verify", json={"token": "tok-1"}, headers=bot_hdrs)
+        assert fail1.status_code == 403
+        assert siteverify_calls[0] == 1
+
+        fail2 = client.post("/api/v1/session/verify", json={"token": "tok-2"}, headers=bot_hdrs)
+        assert fail2.status_code == 429
+        assert fail2.json()["detail"]["code"] == "CAPTCHA_COOLDOWN"
+        assert siteverify_calls[0] == 1
+
+        chal_cooldown = client.get("/en/ti/love", headers=bot_hdrs)
+        assert chal_cooldown.status_code == 429
+        assert "recaptcha/api.js" not in chal_cooldown.text
+        assert "/api/v1/session/verify" not in chal_cooldown.text
+        assert siteverify_calls[0] == 1
+
+        # After cooldown expires, IP can attempt verification again
+        clock[0] += cfg.captcha_fail_cooldown_seconds + 1.0
+        next_score[0] = 0.9
+        ok_after = client.post("/api/v1/session/verify", json={"token": "tok-3"}, headers=bot_hdrs)
+        assert ok_after.status_code == 200
+        assert siteverify_calls[0] == 2
+
+        # 3. Verify endpoint rate-limits cookie-clearing loops after verify_limit_per_window (3)
+        loop_hdrs = {"x-forwarded-for": "198.51.100.72", "user-agent": "Mozilla/5.0"}
+        for i in range(cfg.verify_limit_per_window):
+            r = client.post("/api/v1/session/verify", json={"token": f"ok-{i}"}, headers=loop_hdrs)
+            assert r.status_code == 200
+        calls_before_limit = siteverify_calls[0]
+        r_over = client.post("/api/v1/session/verify", json={"token": "ok-over"}, headers=loop_hdrs)
+        assert r_over.status_code == 429
+        assert r_over.json()["detail"]["code"] == "VERIFY_RATE_LIMIT"
+        assert siteverify_calls[0] == calls_before_limit
+
+        # 4. Exceeding verified_limit_per_window serves challenge.html WITHOUT loading reCAPTCHA
+        heavy_hdrs = {"x-forwarded-for": "198.51.100.73", "user-agent": "Mozilla/5.0"}
+        v_heavy = client.post("/api/v1/session/verify", json={"token": "heavy-ok"}, headers=heavy_hdrs)
+        assert v_heavy.status_code == 200
+        for _ in range(cfg.verified_limit_per_window):
+            assert client.get("/en/ti/love", headers=heavy_hdrs).status_code == 200
+        chal_heavy = client.get("/en/ti/love", headers=heavy_hdrs)
+        assert chal_heavy.status_code == 429
+        assert "recaptcha/api.js" not in chal_heavy.text
+        assert "/api/v1/session/verify" not in chal_heavy.text
+
 
 

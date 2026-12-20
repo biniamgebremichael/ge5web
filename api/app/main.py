@@ -401,9 +401,17 @@ def create_app(
 
     @app.post("/api/v1/session/verify")
     async def verify_session(body: SessionVerifyBody, request: Request) -> JSONResponse:
+        allowed, deny_reason, deny_status = sec.check_captcha_verify_allowed(request)
+        if not allowed:
+            raise HTTPException(
+                status_code=deny_status,
+                detail={"code": deny_reason.upper(), "message": "Verification temporarily unavailable."},
+            )
+
         client_ip = extract_client_ip(request)
         ok, score = await sec.verify_recaptcha_v3(body.token, client_ip)
         if not ok:
+            sec.record_captcha_failure(client_ip)
             sec._record_abuser(
                 client_ip,
                 request.headers.get("user-agent", ""),
@@ -507,7 +515,8 @@ def create_app(
         result = dict_cache.lookup(lang1, lang2, clean_word, limit=safe_limit)
         canonical_encoded = quote(result["canonicalWord"], safe="")
         canonical_url = f"/{lang1}/{lang2}/{canonical_encoded}"
-        auto_verify = (not decision.has_valid_session) and (not decision.is_googlebot)
+        # Only verify via challenge page once unverified budget is exceeded to conserve reCAPTCHA quota.
+        auto_verify = False
 
         title = (
             f"{result['canonicalWord']} ({result['pairLabel']}) — Tigrinya Dictionary"

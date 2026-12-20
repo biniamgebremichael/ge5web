@@ -3,14 +3,14 @@
 {% block content %}
   <section class="rounded-lg bg-surface-container-lowest border border-outline p-6 sm:p-8 space-y-4">
     <h1 class="font-headline text-headline-lg text-primary">Verification Required</h1>
-    {% if reason == "verified_rate_limit" %}
+    {% if reason in ("verified_rate_limit", "captcha_cooldown") %}
     <p class="font-body text-body-md text-on-surface-variant">Too many dictionary requests in a short period. Please wait a few minutes and try again.</p>
     {% else %}
     <p class="font-body text-body-md text-on-surface-variant">Please complete quick security verification to continue browsing the dictionary.</p>
     {% endif %}
 
     <div id="challenge-status" class="font-mono text-mono-md text-on-surface-variant">
-      {% if recaptcha_site_key %}
+      {% if recaptcha_site_key and reason == "captcha_required" %}
       Verifying browser session...
       {% else %}
       Rate limit exceeded. Please wait before retrying.
@@ -23,7 +23,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  {% if recaptcha_site_key %}
+  {% if recaptcha_site_key and reason == "captcha_required" %}
   <script src="https://www.google.com/recaptcha/api.js?render={{ recaptcha_site_key }}"></script>
   <script>
     (function () {

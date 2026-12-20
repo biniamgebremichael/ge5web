@@ -41,6 +41,10 @@ _BLOCKED_BOT_UAS = (
     "meta-externalagent",
     "meta-externalads",
     "meta-webindexer",
+    "shap-user",
+    "headlesschrome",
+    "playwright",
+    "puppeteer",
     "scrapy",
     "python-requests",
     "python-urllib",
@@ -129,6 +133,8 @@ class SecurityManager:
 
         self._google_dns_cache: "OrderedDict[str, Tuple[bool, float]]" = OrderedDict()
         self._ip_windows: "OrderedDict[str, Deque[float]]" = OrderedDict()
+        self._verify_windows: "OrderedDict[str, Deque[float]]" = OrderedDict()
+        self._captcha_cooldowns: "OrderedDict[str, float]" = OrderedDict()
         self._contact_windows: "OrderedDict[str, Deque[float]]" = OrderedDict()
         self._abusers: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
         self._max_tracked_ips = 5000
@@ -416,6 +422,16 @@ class SecurityManager:
             )
 
         now = self._now()
+        if self.is_in_captcha_cooldown(client_ip, now=now):
+            return self._block_lookup(
+                request,
+                client_ip=client_ip,
+                user_agent=user_agent,
+                reason="captcha_cooldown",
+                status_code=429,
+                hits=1,
+            )
+
         hits = self._record_ip_hit(client_ip, now)
 
         unverified_limit = self._settings.unverified_limit_per_window
@@ -436,6 +452,75 @@ class SecurityManager:
             status_code=200,
             remaining=max(0, unverified_limit - hits),
         )
+
+    def is_in_captcha_cooldown(self, client_ip: str, *, now: Optional[float] = None) -> bool:
+        """Return True if this IP recently failed reCAPTCHA and is still in cooldown."""
+        current = self._now() if now is None else now
+        exp = self._captcha_cooldowns.get(client_ip)
+        if exp is None:
+            return False
+        if exp <= current:
+            del self._captcha_cooldowns[client_ip]
+            return False
+        self._captcha_cooldowns.move_to_end(client_ip)
+        return True
+
+    def record_captcha_failure(self, client_ip: str) -> None:
+        """Temporarily lock out an IP after failing reCAPTCHA to avoid repeat siteverify calls."""
+        ttl = self._settings.captcha_fail_cooldown_seconds
+        if ttl <= 0:
+            return
+        self._captcha_cooldowns[client_ip] = self._now() + ttl
+        self._captcha_cooldowns.move_to_end(client_ip)
+        while len(self._captcha_cooldowns) > self._max_tracked_ips:
+            self._captcha_cooldowns.popitem(last=False)
+
+    def check_captcha_verify_allowed(self, request: Request) -> Tuple[bool, str, int]:
+        """Gate /api/v1/session/verify before calling Google siteverify."""
+        client_ip = extract_client_ip(request)
+        user_agent = request.headers.get("user-agent", "")
+
+        if self.is_blocked_bot_ua(user_agent):
+            self._block_lookup(
+                request,
+                client_ip=client_ip,
+                user_agent=user_agent,
+                reason="blocked_bot_ua",
+                status_code=410,
+                hits=1,
+            )
+            return False, "blocked_bot_ua", 410
+
+        now = self._now()
+        if self.is_in_captcha_cooldown(client_ip, now=now):
+            self._block_lookup(
+                request,
+                client_ip=client_ip,
+                user_agent=user_agent,
+                reason="captcha_cooldown",
+                status_code=429,
+                hits=1,
+            )
+            return False, "captcha_cooldown", 429
+
+        hits = self._record_window_hit(
+            self._verify_windows,
+            client_ip,
+            now,
+            self._settings.rate_window_seconds,
+        )
+        if hits > self._settings.verify_limit_per_window:
+            self._block_lookup(
+                request,
+                client_ip=client_ip,
+                user_agent=user_agent,
+                reason="verify_rate_limit",
+                status_code=429,
+                hits=hits,
+            )
+            return False, "verify_rate_limit", 429
+
+        return True, "ok", 200
 
     async def verify_recaptcha_v3(self, token: str, client_ip: str) -> Tuple[bool, float]:
         """Verify a reCAPTCHA v3 token with Google siteverify."""
