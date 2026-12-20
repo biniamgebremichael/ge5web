@@ -487,7 +487,11 @@ def create_app(
         decision = await sec.check_lookup_access(request)
         if not decision.allowed:
             if decision.reason == "blocked_bot_ua":
-                return PlainTextResponse("Gone", status_code=410)
+                return PlainTextResponse(
+                    "Gone",
+                    status_code=410,
+                    headers={"Cache-Control": "private, no-store", "Vary": "User-Agent"},
+                )
             if not decision.show_challenge:
                 return PlainTextResponse(
                     "Too Many Requests. Please wait and try again.",
@@ -602,10 +606,12 @@ def create_app(
             and not request.url.path.startswith(("/api/", "/img/"))
         ):
             return RedirectResponse(url="/", status_code=302)
+        headers = dict(getattr(exc, "headers", None) or {})
+        headers.setdefault("Cache-Control", "private, no-store")
         return JSONResponse(
             {"detail": exc.detail},
             status_code=exc.status_code,
-            headers=getattr(exc, "headers", None),
+            headers=headers,
         )
 
     return app

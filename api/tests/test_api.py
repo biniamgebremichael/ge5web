@@ -575,10 +575,11 @@ def test_security_rate_limits_googlebot_captcha_and_abuser_logging(compiled_db: 
         for _ in range(10):
             assert client.get("/", headers={"x-forwarded-for": "198.51.100.1"}).status_code == 200
 
-        # 2. Blocked scraper UAs get 410 Gone and appear in robots.txt
+        # 2. Blocked scraper UAs get 410 Gone (never CDN-cacheable!) and appear in robots.txt
         for bot_ua in ("AhrefsBot/7.0", "meta-externalagent/1.1", "meta-externalads/1.0", "meta-webindexer/1.1"):
             bad = client.get("/en/ti/love", headers={"x-forwarded-for": "198.51.100.2", "user-agent": bot_ua})
             assert bad.status_code == 410
+            assert "no-store" in (bad.headers.get("cache-control") or "").lower()
         robots_txt = client.get("/robots.txt").text
         assert "User-agent: meta-externalagent\nDisallow: /" in robots_txt
         assert "User-agent: meta-externalads\nDisallow: /" in robots_txt
